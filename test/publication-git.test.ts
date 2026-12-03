@@ -147,35 +147,33 @@ for (const kind of [
   });
 }
 
-test(
-  'main advancing between fetch and push is retried without losing edits',
-  () => {
-    const f = fixture();
-    try {
-      f.put(f.runner, 'site/data.json', '{"edition":"new"}\n');
-      const gitLookup = process.platform === 'win32' ? 'where.exe' : 'which';
-      const realGitPath = spawnSync(gitLookup, ['git'], { encoding: 'utf8' })
-        .stdout.split(/\r?\n/)[0]
-        .trim();
-      const realGit =
-        process.platform === 'win32'
-          ? realGitPath
-              .replace(/^([A-Za-z]):\\/, (_, drive: string) => `/${drive.toLowerCase()}/`)
-              .replaceAll('\\', '/')
-          : realGitPath;
-      const bin = join(f.root, 'bin');
-      const bashBin =
-        process.platform === 'win32'
-          ? bin
-              .replace(/^([A-Za-z]):\\/, (_, drive: string) => `/${drive.toLowerCase()}/`)
-              .replaceAll('\\', '/')
-          : bin;
-      mkdirSync(bin);
-      const wrapper = join(bin, 'git'),
-        marker = join(f.root, 'injected');
-      writeFileSync(
-        wrapper,
-        `#!/usr/bin/env bash
+test('main advancing between fetch and push is retried without losing edits', () => {
+  const f = fixture();
+  try {
+    f.put(f.runner, 'site/data.json', '{"edition":"new"}\n');
+    const gitLookup = process.platform === 'win32' ? 'where.exe' : 'which';
+    const realGitPath = spawnSync(gitLookup, ['git'], { encoding: 'utf8' })
+      .stdout.split(/\r?\n/)[0]
+      .trim();
+    const realGit =
+      process.platform === 'win32'
+        ? realGitPath
+            .replace(/^([A-Za-z]):\\/, (_, drive: string) => `/${drive.toLowerCase()}/`)
+            .replaceAll('\\', '/')
+        : realGitPath;
+    const bin = join(f.root, 'bin');
+    const bashBin =
+      process.platform === 'win32'
+        ? bin
+            .replace(/^([A-Za-z]):\\/, (_, drive: string) => `/${drive.toLowerCase()}/`)
+            .replaceAll('\\', '/')
+        : bin;
+    mkdirSync(bin);
+    const wrapper = join(bin, 'git'),
+      marker = join(f.root, 'injected');
+    writeFileSync(
+      wrapper,
+      `#!/usr/bin/env bash
 set -e
 if [ "$1" = push ] && [ ! -f "${marker}" ]; then
  touch "${marker}"
@@ -186,15 +184,14 @@ if [ "$1" = push ] && [ ! -f "${marker}" ]; then
 fi
 exec "${realGit}" "$@"
 `,
-      );
-      chmodSync(wrapper, 0o755);
-      const r = f.publish({ PATH: bashBin + ':' + process.env.PATH });
-      assert.equal(r.status, 0, r.stdout + r.stderr);
-      assert.match(r.stdout + r.stderr, /main advanced again/);
-      assert.equal(f.remoteFile('README.md'), 'concurrent');
-      assert.equal(f.remoteFile('site/data.json'), '{"edition":"new"}');
-    } finally {
-      f.cleanup();
-    }
-  },
-);
+    );
+    chmodSync(wrapper, 0o755);
+    const r = f.publish({ PATH: bashBin + ':' + process.env.PATH });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout + r.stderr, /main advanced again/);
+    assert.equal(f.remoteFile('README.md'), 'concurrent');
+    assert.equal(f.remoteFile('site/data.json'), '{"edition":"new"}');
+  } finally {
+    f.cleanup();
+  }
+});
