@@ -1,34 +1,43 @@
 /** Bounded labelled grouping evaluation, no summaries/feed/publication. */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { createOpenRouterClient } from '../src/llm.ts';
-import { groupArticles, articleId } from '../src/grouping.ts';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createOpenRouterClient } from '../src/integrations/llm.ts';
+import { groupArticles, articleId } from '../src/domain/grouping.ts';
 const positivesAndNegatives = JSON.parse(
-  readFileSync(new URL('../test/fixtures/grouping-evaluation.json', import.meta.url), 'utf8'),
+  await readFile(new URL('../test/fixtures/grouping-evaluation.json', import.meta.url), 'utf8'),
 );
 const captured = JSON.parse(
-  readFileSync(new URL('../test/fixtures/free-router-false-merges.json', import.meta.url), 'utf8'),
+  await readFile(
+    new URL('../test/fixtures/free-router-false-merges.json', import.meta.url),
+    'utf8',
+  ),
 ).cases;
 const pairs = [
-  ...positivesAndNegatives.map((x: any) => ({
-    id: x.id,
-    expected: x.expected_same,
-    articles: [x.a, x.b],
+  ...positivesAndNegatives.map((pair: any) => ({
+    id: pair.id,
+    expected: pair.expected_same,
+    articles: [pair.a, pair.b],
   })),
-  ...captured.map((x: any) => ({ id: x.case_id, expected: false, articles: x.articles })),
+  ...captured.map((caseStudy: any) => ({
+    id: caseStudy.case_id,
+    expected: false,
+    articles: caseStudy.articles,
+  })),
 ];
 const unique = new Map<string, any>();
-const sourceId = (s: string) =>
-  ({ Ynet: 'ynet', Maariv: 'maariv', i24NEWS: 'i24', הארץ: 'haaretz', סרוגים: 'srugim' })[s] || s;
+const sourceId = (sourceName: string) =>
+  ({ Ynet: 'ynet', Maariv: 'maariv', i24NEWS: 'i24', הארץ: 'haaretz', סרוגים: 'srugim' })[
+    sourceName
+  ] || sourceName;
 // First members before second members so repeated events exercise checkpoint carryover.
-for (const turn of [0, 1])
-  for (const p of pairs) {
-    const a = p.articles[turn];
-    if (!unique.has(a.url))
-      unique.set(a.url, {
-        ...a,
-        source: sourceId(a.source),
-        sourceName: a.source,
-        published: a.published || '',
+for (const articlePosition of [0, 1])
+  for (const pair of pairs) {
+    const article = pair.articles[articlePosition];
+    if (!unique.has(article.url))
+      unique.set(article.url, {
+        ...article,
+        source: sourceId(article.source),
+        sourceName: article.source,
+        published: article.published || '',
       });
   }
 const key = process.env.OPENROUTER_API_KEY;
@@ -57,25 +66,27 @@ const result = await groupArticles([...unique.values()], createOpenRouterClient(
   maxCalls: 4,
   delayMs: 5000,
 });
-const judgments = pairs.map((p: any) => {
-  const gs = p.articles.map((a: any) =>
-    result.groups.find((g) => g.articleIds.includes(articleId(a.url)))!,
+const judgments = pairs.map((pair: any) => {
+  const matchingGroups = pair.articles.map((article: any) =>
+    result.groups.find((group) => group.articleIds.includes(articleId(article.url)))!,
   );
-  const scored = gs.every((g: any) => g.grouping === 'schema_assigned');
-  const same = gs[0].id === gs[1].id;
+  const scored = matchingGroups.every((group: any) => group.grouping === 'schema_assigned');
+  const same = matchingGroups[0].id === matchingGroups[1].id;
   return {
-    id: p.id,
-    expected_same: p.expected,
+    id: pair.id,
+    expected_same: pair.expected,
     observed_same: same,
     scored,
-    correct: scored ? same === p.expected : null,
+    correct: scored ? same === pair.expected : null,
   };
 });
 const out = {
   route: model,
   temporal_evaluation: {
     synthetic_dates: false,
-    missing_dates: [...unique.values()].filter((a) => !a.published).map((a) => articleId(a.url)),
+    missing_dates: [...unique.values()]
+      .filter((article) => !article.published)
+      .map((article) => articleId(article.url)),
     note: 'Missing source dates stay unknown; this fixture cannot validate temporal-proximity performance. Pair labels do not cover every possible cross-case merge.',
   },
   bound: {
@@ -87,11 +98,12 @@ const out = {
   },
   result,
   judgments,
-  labelled_pairs_passed: result.complete && judgments.every((j: any) => j.correct === true),
+  labelled_pairs_passed:
+    result.complete && judgments.every((judgment: any) => judgment.correct === true),
   passed: false,
   release_gate: 'blocked: pair subset and summary quality not independently validated',
 };
-writeFileSync(
+await writeFile(
   process.env.EVALUATION_OUTPUT || '/tmp/realnews-broader-evaluation.json',
   JSON.stringify(out, null, 2),
 );

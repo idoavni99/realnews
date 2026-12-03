@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'realnews-history-publication-'));
   const remote = join(root, 'remote.git'),
+    remoteUrl = '../remote.git',
     runner = join(root, 'runner');
   const git = (cwd: string, ...args: string[]) => {
     const r = spawnSync('git', args, {
@@ -25,6 +26,7 @@ function fixture() {
   };
   git(root, 'init', '--bare', remote);
   git(root, 'clone', remote, runner);
+  git(runner, 'config', 'remote.origin.url', remoteUrl);
   git(runner, 'checkout', '-b', 'main');
   git(runner, 'config', 'user.name', 'Test');
   git(runner, 'config', 'user.email', 'test@example.invalid');

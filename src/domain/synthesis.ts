@@ -1,6 +1,6 @@
 import { groupOf } from './config.ts';
 import type { FeedItem } from './rss.ts';
-import { asClient, type LlmClient } from './llm.ts';
+import { asClient, type LlmClient } from '../integrations/llm.ts';
 
 export interface CitedText {
   text: string;
@@ -26,7 +26,7 @@ export const COMPARISON_MAX_IDS_PER_SIDE = 4;
 
 /** Comparison is only requested when the story has articles in both the left and right groups. */
 export function qualifiesForComparison(items: FeedItem[]): boolean {
-  const groups = new Set(items.map((a) => groupOf(a.side)));
+  const groups = new Set(items.map((item) => groupOf(item.side)));
   return groups.has('left') && groups.has('right');
 }
 
@@ -36,42 +36,52 @@ export function validateComparison(value: unknown, items: FeedItem[]): StoryComp
   if (value.length > COMPARISON_MAX_BULLETS) throw new Error('Too many differences');
   const bullets: StoryComparison['bullets'] = [];
   const modelEvidence = synthesisInput(items);
-  for (const raw of value) {
-    const b = raw as Record<string, unknown>;
-    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid difference');
+  for (const rawBullet of value) {
+    const bulletValue = rawBullet as Record<string, unknown>;
+    if (!bulletValue || typeof bulletValue !== 'object' || Array.isArray(bulletValue))
+      throw new Error('Invalid difference');
     if (
-      Object.keys(b).some(
-        (k) => !['right', 'left', 'right_article_ids', 'left_article_ids'].includes(k),
+      Object.keys(bulletValue).some(
+        (fieldName) =>
+          !['right', 'left', 'right_article_ids', 'left_article_ids'].includes(fieldName),
       )
     )
       throw new Error('Unexpected difference field');
-    const side = (name: 'right' | 'left'): ComparisonSideText | undefined => {
-      const text = b[name];
-      const ids = b[`${name}_article_ids`];
-      if (typeof text !== 'string' || !Array.isArray(ids))
+    const parseSide = (sideName: 'right' | 'left'): ComparisonSideText | undefined => {
+      const text = bulletValue[sideName];
+      const articleIds = bulletValue[`${sideName}_article_ids`];
+      if (typeof text !== 'string' || !Array.isArray(articleIds))
         throw new Error('Invalid difference side');
       if (!text.trim()) {
-        if (ids.length) throw new Error('Citation without difference text');
+        if (articleIds.length) throw new Error('Citation without difference text');
         return undefined;
       }
       if (text.length > COMPARISON_MAX_FRAGMENT_CHARS) throw new Error('Oversized difference');
       if (
-        !ids.length ||
-        ids.length > COMPARISON_MAX_IDS_PER_SIDE ||
-        ids.some((id) => !Number.isInteger(id) || !items[id] || groupOf(items[id].side) !== name)
+        !articleIds.length ||
+        articleIds.length > COMPARISON_MAX_IDS_PER_SIDE ||
+        articleIds.some(
+          (articleIndex) =>
+            !Number.isInteger(articleIndex) ||
+            !items[articleIndex] ||
+            groupOf(items[articleIndex].side) !== sideName,
+        )
       )
         throw new Error('Invalid difference citation');
-      const evidence = (ids as number[])
-        .map((id) => modelEvidence[id].title + ' ' + modelEvidence[id].evidence)
+      const evidence = (articleIds as number[])
+        .map(
+          (articleIndex) =>
+            modelEvidence[articleIndex].title + ' ' + modelEvidence[articleIndex].evidence,
+        )
         .join(' ');
       const supportedNumbers = numberClaims(evidence);
-      for (const n of numberClaims(text)) {
-        if (!supportedNumbers.has(n)) throw new Error('Unsupported number in difference');
+      for (const numberClaim of numberClaims(text)) {
+        if (!supportedNumbers.has(numberClaim)) throw new Error('Unsupported number in difference');
       }
-      return { text: text.trim(), article_ids: ids as number[] };
+      return { text: text.trim(), article_ids: articleIds as number[] };
     };
-    const right = side('right');
-    const left = side('left');
+    const right = parseSide('right');
+    const left = parseSide('left');
     if (!right && !left) throw new Error('Empty difference');
     bullets.push({ ...(right ? { right } : {}), ...(left ? { left } : {}) });
   }
@@ -80,11 +90,11 @@ export function validateComparison(value: unknown, items: FeedItem[]): StoryComp
 
 /** Stored built bullets convert back to the raw model shape for revalidation (e.g. cache reads). */
 export function comparisonToRaw(comparison: StoryComparison): unknown {
-  return comparison.bullets.map((b) => ({
-    right: b.right?.text ?? '',
-    left: b.left?.text ?? '',
-    right_article_ids: b.right?.article_ids ?? [],
-    left_article_ids: b.left?.article_ids ?? [],
+  return comparison.bullets.map((bullet) => ({
+    right: bullet.right?.text ?? '',
+    left: bullet.left?.text ?? '',
+    right_article_ids: bullet.right?.article_ids ?? [],
+    left_article_ids: bullet.left?.article_ids ?? [],
   }));
 }
 
@@ -92,8 +102,8 @@ export function comparisonToRaw(comparison: StoryComparison): unknown {
 export function comparisonCandidate(comparison: StoryComparison): StorySynthesis | undefined {
   if (comparison.status !== 'ready') return undefined;
   const rows = (name: 'left' | 'right'): CitedText[] =>
-    comparison.bullets.flatMap((b) =>
-      b[name] ? [{ text: b[name].text, article_ids: b[name].article_ids }] : [],
+    comparison.bullets.flatMap((bullet) =>
+      bullet[name] ? [{ text: bullet[name].text, article_ids: bullet[name].article_ids }] : [],
     );
   return {
     sides: {
@@ -106,16 +116,16 @@ export function comparisonCandidate(comparison: StoryComparison): StorySynthesis
 
 /** Models see only public news text, never keys or account information. */
 export function synthesisInput(items: FeedItem[]) {
-  return items.map((a, i) => ({
-    id: i,
-    source: a.sourceName,
-    side: groupOf(a.side) ?? a.side,
-    title: a.title,
-    published: a.published,
-    evidence: (a.fulltext?.trim() || a.summary.trim()).slice(0, 4000),
-    available_chars: (a.fulltext?.trim() || a.summary.trim()).length,
-    evidence_truncated: (a.fulltext?.trim() || a.summary.trim()).length > 4000,
-    access: a.extraction || 'lead_only',
+  return items.map((item, articleIndex) => ({
+    id: articleIndex,
+    source: item.sourceName,
+    side: groupOf(item.side) ?? item.side,
+    title: item.title,
+    published: item.published,
+    evidence: (item.fulltext?.trim() || item.summary.trim()).slice(0, 4000),
+    available_chars: (item.fulltext?.trim() || item.summary.trim()).length,
+    evidence_truncated: (item.fulltext?.trim() || item.summary.trim()).length > 4000,
+    access: item.extraction || 'lead_only',
   }));
 }
 
@@ -162,7 +172,7 @@ export function numberClaims(text: string): Set<string> {
 
 /** Reject invented citations, cross-side attribution, absent-side prose and oversized output. */
 export function validateSynthesis(value: unknown, items: FeedItem[]): StorySynthesis {
-  const v = value as StorySynthesis;
+  const synthesis = value as StorySynthesis;
   const check = (rows: CitedText[], side?: string) => {
     if (!Array.isArray(rows) || rows.length > 6) throw new Error('Invalid synthesis rows');
     for (const row of rows) {
@@ -181,7 +191,9 @@ export function validateSynthesis(value: unknown, items: FeedItem[]): StorySynth
       if (row.evidence_kind !== undefined && row.evidence_kind !== 'side_membership')
         throw new Error('Invalid evidence association');
       if (row.evidence_kind === 'side_membership') {
-        const expected = items.flatMap((a, i) => (groupOf(a.side) === side ? [i] : []));
+        const expected = items.flatMap((item, index) =>
+          groupOf(item.side) === side ? [index] : [],
+        );
         if (JSON.stringify(row.article_ids) !== JSON.stringify(expected))
           throw new Error('Invalid side membership');
       }
@@ -190,19 +202,20 @@ export function validateSynthesis(value: unknown, items: FeedItem[]): StorySynth
         .map((id) => modelEvidence[id].title + ' ' + modelEvidence[id].evidence)
         .join(' ');
       const supportedNumbers = numberClaims(evidence);
-      for (const n of numberClaims(row.text)) {
-        if (!supportedNumbers.has(n)) throw new Error('Unsupported number in synthesis');
+      for (const numberClaim of numberClaims(row.text)) {
+        if (!supportedNumbers.has(numberClaim)) throw new Error('Unsupported number in synthesis');
       }
     }
   };
-  if (!v || !v.sides) throw new Error('Missing synthesis');
-  if (Object.keys(v).some((k) => k !== 'sides')) throw new Error('Unexpected synthesis field');
+  if (!synthesis || !synthesis.sides) throw new Error('Missing synthesis');
+  if (Object.keys(synthesis).some((fieldName) => fieldName !== 'sides'))
+    throw new Error('Unexpected synthesis field');
   for (const side of ['left', 'center', 'right'] as const) {
-    check(v.sides[side]?.summary, side);
-    if (!items.some((a) => groupOf(a.side) === side) && v.sides[side].summary.length)
+    check(synthesis.sides[side]?.summary, side);
+    if (!items.some((item) => groupOf(item.side) === side) && synthesis.sides[side].summary.length)
       throw new Error('Absent side');
   }
-  return v;
+  return synthesis;
 }
 
 export const SYNTHESIS_INSTRUCTIONS = `Summarize only what each labeled side reports, in concise Hebrew. Labels describe these sources only. Do not generate a headline, overall event summary or comparison.
@@ -261,27 +274,29 @@ export const SYNTHESIS_WITH_DIFFERENCES_SCHEMA = {
 };
 /** Convert model prose to application-owned source membership, never claim-level citations. */
 export function attachSummaryMembership(value: unknown, items: FeedItem[]): StorySynthesis {
-  const v = value as any;
+  const rawSummary = value as any;
   if (
-    !v ||
-    !v.sides ||
-    typeof v.sides !== 'object' ||
-    Object.keys(v).some((k) => k !== 'sides') ||
-    Object.keys(v.sides).some((k) => !['left', 'center', 'right'].includes(k))
+    !rawSummary ||
+    !rawSummary.sides ||
+    typeof rawSummary.sides !== 'object' ||
+    Object.keys(rawSummary).some((fieldName) => fieldName !== 'sides') ||
+    Object.keys(rawSummary.sides).some(
+      (sideName) => !['left', 'center', 'right'].includes(sideName),
+    )
   )
     throw new Error('Invalid prose summary shape');
   const result: StorySynthesis = {
     sides: { left: { summary: [] }, center: { summary: [] }, right: { summary: [] } },
   };
   for (const name of ['left', 'center', 'right'] as const) {
-    const text = v.sides[name];
+    const text = rawSummary.sides[name];
     if (typeof text !== 'string' || text.length > 3900)
       throw new Error('Invalid prose summary text');
-    const ids = items.flatMap((a, i) => (groupOf(a.side) === name ? [i] : []));
-    if (!ids.length && text.trim()) throw new Error('Absent side');
+    const articleIds = items.flatMap((item, index) => (groupOf(item.side) === name ? [index] : []));
+    if (!articleIds.length && text.trim()) throw new Error('Absent side');
     if (text.trim())
       result.sides[name].summary = [
-        { text: text.trim(), article_ids: ids, evidence_kind: 'side_membership' },
+        { text: text.trim(), article_ids: articleIds, evidence_kind: 'side_membership' },
       ];
   }
   return validateSynthesis(result, items);

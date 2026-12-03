@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'realnews-publication-'));
   const remote = join(root, 'remote.git'),
+    remoteUrl = '../remote.git',
     runner = join(root, 'runner'),
     editor = join(root, 'editor');
   function cmd(cwd: string, command: string, args: string[]) {
@@ -35,6 +36,7 @@ function fixture() {
   };
   git(root, 'init', '--bare', remote);
   git(root, 'clone', remote, runner);
+  git(runner, 'config', 'remote.origin.url', remoteUrl);
   git(runner, 'checkout', '-b', 'main');
   for (const cwd of [runner]) {
     git(cwd, 'config', 'user.name', 'Test');
@@ -45,7 +47,7 @@ function fixture() {
     copyFileSync(new URL('../scripts/' + name, import.meta.url), join(runner, 'scripts', name));
   }
   put(runner, 'site/data.json', '{"edition":"old"}\n');
-  put(runner, 'src/pipeline.ts', '// old\n');
+  put(runner, 'src/application/pipeline.ts', '// old\n');
   put(
     runner,
     '.github/workflows/daily.yml',
@@ -55,6 +57,7 @@ function fixture() {
   git(runner, 'commit', '-m', 'base');
   git(runner, 'push', '-u', 'origin', 'main');
   git(root, 'clone', '--branch', 'main', remote, editor);
+  git(editor, 'config', 'remote.origin.url', remoteUrl);
   git(editor, 'config', 'user.name', 'Editor');
   git(editor, 'config', 'user.email', 'editor@example.invalid');
   const advance = (path: string, text: string) => {
@@ -111,7 +114,7 @@ for (const kind of [
             '0 9/12 * * *',
           ),
         );
-      if (kind === 'source edit') f.advance('src/pipeline.ts', '// new generation\n');
+      if (kind === 'source edit') f.advance('src/application/pipeline.ts', '// new generation\n');
       if (kind === 'data edit') f.advance('site/data.json', '{"edition":"other"}\n');
       if (kind === 'workflow behavior edit')
         f.advance(
@@ -135,7 +138,7 @@ for (const kind of [
       );
       if (kind === 'UI edit') assert.equal(f.remoteFile('site/index.html'), 'new UI');
       if (kind === 'source edit')
-        assert.equal(f.remoteFile('src/pipeline.ts'), '// new generation');
+        assert.equal(f.remoteFile('src/application/pipeline.ts'), '// new generation');
       if (kind === 'cron edit')
         assert.match(f.remoteFile('.github/workflows/daily.yml'), /0 9\/12/);
     } finally {
@@ -144,18 +147,35 @@ for (const kind of [
   });
 }
 
-test('main advancing between fetch and push is retried without losing edits', () => {
-  const f = fixture();
-  try {
-    f.put(f.runner, 'site/data.json', '{"edition":"new"}\n');
-    const realGit = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
-    const bin = join(f.root, 'bin');
-    mkdirSync(bin);
-    const wrapper = join(bin, 'git'),
-      marker = join(f.root, 'injected');
-    writeFileSync(
-      wrapper,
-      `#!/usr/bin/env bash
+test(
+  'main advancing between fetch and push is retried without losing edits',
+  () => {
+    const f = fixture();
+    try {
+      f.put(f.runner, 'site/data.json', '{"edition":"new"}\n');
+      const gitLookup = process.platform === 'win32' ? 'where.exe' : 'which';
+      const realGitPath = spawnSync(gitLookup, ['git'], { encoding: 'utf8' })
+        .stdout.split(/\r?\n/)[0]
+        .trim();
+      const realGit =
+        process.platform === 'win32'
+          ? realGitPath
+              .replace(/^([A-Za-z]):\\/, (_, drive: string) => `/${drive.toLowerCase()}/`)
+              .replaceAll('\\', '/')
+          : realGitPath;
+      const bin = join(f.root, 'bin');
+      const bashBin =
+        process.platform === 'win32'
+          ? bin
+              .replace(/^([A-Za-z]):\\/, (_, drive: string) => `/${drive.toLowerCase()}/`)
+              .replaceAll('\\', '/')
+          : bin;
+      mkdirSync(bin);
+      const wrapper = join(bin, 'git'),
+        marker = join(f.root, 'injected');
+      writeFileSync(
+        wrapper,
+        `#!/usr/bin/env bash
 set -e
 if [ "$1" = push ] && [ ! -f "${marker}" ]; then
  touch "${marker}"
@@ -166,14 +186,15 @@ if [ "$1" = push ] && [ ! -f "${marker}" ]; then
 fi
 exec "${realGit}" "$@"
 `,
-    );
-    chmodSync(wrapper, 0o755);
-    const r = f.publish({ PATH: bin + ':' + process.env.PATH });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout + r.stderr, /main advanced again/);
-    assert.equal(f.remoteFile('README.md'), 'concurrent');
-    assert.equal(f.remoteFile('site/data.json'), '{"edition":"new"}');
-  } finally {
-    f.cleanup();
-  }
-});
+      );
+      chmodSync(wrapper, 0o755);
+      const r = f.publish({ PATH: bashBin + ':' + process.env.PATH });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout + r.stderr, /main advanced again/);
+      assert.equal(f.remoteFile('README.md'), 'concurrent');
+      assert.equal(f.remoteFile('site/data.json'), '{"edition":"new"}');
+    } finally {
+      f.cleanup();
+    }
+  },
+);

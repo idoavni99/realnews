@@ -1,7 +1,7 @@
 import { qualifiesForComparison } from './synthesis.ts';
 import { VERIFICATION_CHECK_NAMES } from './decision-verification.ts';
 import type { FeedItem } from './rss.ts';
-import { summaryErrorClass, type SummaryResult } from './summary-runner.ts';
+import { summaryErrorClass, type SummaryResult } from '../application/summary-runner.ts';
 
 function comparisonErrorClass(error: string) {
   if (['Invalid difference citation', 'Citation without difference text'].includes(error))

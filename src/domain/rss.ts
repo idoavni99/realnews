@@ -12,8 +12,8 @@ export interface FeedItem {
   extraction?: 'full' | 'partial' | 'lead_only';
 }
 
-export function decodeEntities(s: string): string {
-  return s
+export function decodeEntities(text: string): string {
+  return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -26,22 +26,24 @@ export function decodeEntities(s: string): string {
     .replace(/&[nm]dash;/g, '-')
     .replace(/&times;/g, 'x')
     .replace(/&deg;/g, ' deg ')
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
+    .replace(/&#x([0-9a-f]+);/gi, (_, hexadecimalCodePoint) =>
+      String.fromCodePoint(parseInt(hexadecimalCodePoint, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, decimalCodePoint) => String.fromCodePoint(Number(decimalCodePoint)));
 }
 
 function pick(itemXml: string, tag: string): string {
-  const m = itemXml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`));
-  return m ? m[1].trim() : '';
+  const match = itemXml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`));
+  return match ? match[1].trim() : '';
 }
 
 export function parseFeed(xml: string, source: Source): FeedItem[] {
   const items: FeedItem[] = [];
-  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-    const x = m[1];
-    const title = decodeEntities(pick(x, 'title'));
-    const link = decodeEntities(pick(x, 'link'));
-    const summary = decodeEntities(pick(x, 'description'))
+  for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const itemXml = match[1];
+    const title = decodeEntities(pick(itemXml, 'title'));
+    const link = decodeEntities(pick(itemXml, 'link'));
+    const summary = decodeEntities(pick(itemXml, 'description'))
       .replace(/<[^>]+>/g, '')
       .replace(/\s+/g, ' ')
       .trim()
@@ -54,7 +56,7 @@ export function parseFeed(xml: string, source: Source): FeedItem[] {
         title,
         url: link,
         summary,
-        published: decodeEntities(pick(x, 'pubDate')),
+        published: decodeEntities(pick(itemXml, 'pubDate')),
       });
     }
   }
@@ -68,9 +70,9 @@ export function parseI24News(json: string, source: Source): FeedItem[] {
   const seen = new Set<string>();
   const items: FeedItem[] = [];
   for (const row of rows) {
-    const c = row?.content;
-    if (!c?.frontendUrl || !c?.title || !c?.publishedAt) continue;
-    const url = new URL(c.frontendUrl);
+    const content = row?.content;
+    if (!content?.frontendUrl || !content?.title || !content?.publishedAt) continue;
+    const url = new URL(content.frontendUrl);
     if (url.protocol !== 'https:' || url.hostname !== 'www.i24news.tv' || seen.has(url.href))
       continue;
     seen.add(url.href);
@@ -78,10 +80,10 @@ export function parseI24News(json: string, source: Source): FeedItem[] {
       source: source.id,
       sourceName: source.name,
       side: source.side,
-      title: c.title,
+      title: content.title,
       url: url.href,
-      summary: c.excerpt || '',
-      published: c.publishedAt,
+      summary: content.excerpt || '',
+      published: content.publishedAt,
     });
   }
   return items;

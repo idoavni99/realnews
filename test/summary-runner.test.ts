@@ -9,11 +9,11 @@ import {
   summaryCache,
   summaryFingerprint,
   summarizeStories,
-} from '../src/summary-runner.ts';
-import { attachSummaryMembership } from '../src/synthesis.ts';
+} from '../src/application/summary-runner.ts';
+import { attachSummaryMembership } from '../src/domain/synthesis.ts';
 import { publicationGate } from '../scripts/publication-gate.ts';
-import type { FeedItem } from '../src/rss.ts';
-import type { LlmClient } from '../src/llm.ts';
+import type { FeedItem } from '../src/domain/rss.ts';
+import type { LlmClient } from '../src/integrations/llm.ts';
 
 const item = (id: string): FeedItem => ({
   source: id,
@@ -119,7 +119,7 @@ test('single-source stories never get a paid rewrite, even with a cached summary
   const state = setup();
   let calls = 0;
   try {
-    state.cache.save(summaryFingerprint(stories[0].items), {
+    await state.cache.save(summaryFingerprint(stories[0].items), {
       synthesis: attachSummaryMembership(draft, stories[0].items),
     });
     const result = await summarizeStories(stories.slice(0, 1), {
@@ -391,7 +391,7 @@ test('malformed ready prose is omitted locally without manual approval or relaxe
 test('unvalidated grouping never calls summary or reuses cached prose', async () => {
   const state = setup();
   try {
-    state.cache.save(
+    await state.cache.save(
       summaryFingerprint(stories[0].items),
       attachSummaryMembership(draft, stories[0].items),
     );

@@ -1,4 +1,4 @@
-import { httpGet } from './http.ts';
+import { httpGet } from '../integrations/http.ts';
 import { decodeEntities } from './rss.ts';
 
 const PREFIXES = 'והבלמש';

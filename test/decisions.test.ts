@@ -1,11 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDecisionClient, decisionBody, DECISION_REQUEST_BYTES } from '../src/decisions.ts';
+import {
+  createDecisionClient,
+  decisionBody,
+  DECISION_REQUEST_BYTES,
+} from '../src/domain/decisions.ts';
 import {
   decisionPolicy,
   SELECTED_DECISION_MODEL,
   SELECTED_FALLBACK_MODELS,
-} from '../src/decision-policy.ts';
+} from '../src/domain/decision-policy.ts';
 
 const request = {
   label: 'Grouping' as const,

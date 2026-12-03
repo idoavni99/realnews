@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { FeedItem } from './rss.ts';
 export function canonicalUrl(raw: string): string {
-  const u = new URL(raw);
-  u.hash = '';
-  for (const key of [...u.searchParams.keys()])
-    if (key.startsWith('utm_') || ['fbclid', 'gclid'].includes(key)) u.searchParams.delete(key);
-  return u.href;
+  const parsedUrl = new URL(raw);
+  parsedUrl.hash = '';
+  for (const parameterName of [...parsedUrl.searchParams.keys()])
+    if (parameterName.startsWith('utm_') || ['fbclid', 'gclid'].includes(parameterName))
+      parsedUrl.searchParams.delete(parameterName);
+  return parsedUrl.href;
 }
 /** Preserve existing IDs; detect rather than silently overwrite a shortened-hash collision. */
 export const articleId = (url: string): string =>

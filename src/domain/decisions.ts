@@ -1,4 +1,4 @@
-import { LlmOutputError, type LlmDiagnostics } from './llm.ts';
+import { LlmOutputError, type LlmDiagnostics } from '../integrations/llm.ts';
 
 export interface DecisionQuestion {
   type: 'noul';

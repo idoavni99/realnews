@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { evaluateSummary } from '../src/summary-evaluation.ts';
-import { LlmOutputError } from '../src/llm.ts';
+import { evaluateSummary } from '../src/domain/summary-evaluation.ts';
+import { LlmOutputError } from '../src/integrations/llm.ts';
 const items = JSON.parse(
   readFileSync(new URL('./fixtures/fullfeed-semantic-failure.json', import.meta.url), 'utf8'),
 ).articles;
@@ -115,7 +115,10 @@ test('isolated local contract rejects cross-side, absent-side, unsupported numbe
 });
 
 test('production pacing is two seconds and rate-limit errors still stop later calls', () => {
-  const pipeline = readFileSync(new URL('../src/summary-runner.ts', import.meta.url), 'utf8');
+  const pipeline = readFileSync(
+    new URL('../src/application/summary-runner.ts', import.meta.url),
+    'utf8',
+  );
   assert.match(pipeline, /sleep\(2000\)/);
   assert.ok(!pipeline.includes('await sleep(10000)'));
   assert.ok(pipeline.includes('if (/HTTP (402|429|503|403)/.test'));

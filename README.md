@@ -5,7 +5,7 @@ political map. Static site with a scheduled TypeScript news pipeline.
 
 ## How it works
 
-1. `src/pipeline.ts` (dependency-free TypeScript, runs directly on Node 22.18+)
+1. `src/application/pipeline.ts` (dependency-free TypeScript, runs directly on Node 22.18+)
    fetches the RSS feeds in `sources.yaml`, extracts article full text from the
    public article pages (never behind a paywall), clusters articles into
    stories, and writes `site/data.json`.
@@ -19,6 +19,13 @@ political map. Static site with a scheduled TypeScript news pipeline.
    short summary, and a right/left coverage bar per story. Up to 3 previous
    runs are archived under `site/history/` and can be viewed from the edition
    selector (see `docs/run-history.md`).
+
+## Source layout
+
+- `src/application/` contains the pipeline and summary orchestration.
+- `src/domain/` contains feed, grouping, synthesis, and verification rules.
+- `src/integrations/` contains HTTP and model-provider clients.
+- `src/persistence/` contains filesystem-backed audit and edition history.
 
 ## Product rules that the code enforces
 
@@ -80,7 +87,7 @@ runs lint and the format check before every push (bypass: `git push --no-verify`
 ## Local run
 
 ```sh
-node src/pipeline.ts   # writes site/data.json
+node src/application/pipeline.ts   # writes site/data.json
 node --test test/pipeline.test.ts   # unit tests
 cd site && python3 -m http.server 8000
 ```

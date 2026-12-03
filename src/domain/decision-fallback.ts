@@ -1,4 +1,4 @@
-import { LlmOutputError, type LlmClient } from './llm.ts';
+import { LlmOutputError, type LlmClient } from '../integrations/llm.ts';
 import type { DecisionClient } from './decisions.ts';
 
 const UNAVAILABLE_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);

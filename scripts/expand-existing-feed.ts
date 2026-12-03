@@ -1,30 +1,18 @@
 /** Re-serialize completed, real grouping evidence only. No network/model calls. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { weightedCoverage } from '../src/config.ts';
-import { accessCaveats } from '../src/synthesis.ts';
+import { weightedCoverage } from '../src/domain/config.ts';
+import { accessCaveats } from '../src/domain/synthesis.ts';
+import { trimAtSentenceBoundary } from '../src/domain/text.ts';
 const [evidencePath, dest] = process.argv.slice(2);
 if (!evidencePath || !dest)
   throw new Error('Usage: expand-existing-feed.ts evidence.json data.json');
-const evidence = JSON.parse(readFileSync(evidencePath, 'utf8')),
-  data = JSON.parse(readFileSync(dest, 'utf8'));
+const evidence = JSON.parse(await readFile(evidencePath, 'utf8')),
+  data = JSON.parse(await readFile(dest, 'utf8'));
 assert.equal(evidence.generated_at, data.generated_at, 'Evidence must match the live digest');
 assert.equal(evidence.grouping.complete, true);
 assert.equal(evidence.grouping.unvalidated_articles, 0);
 assert.ok(evidence.grouping.groups.every((g: any) => g.grouping === 'schema_assigned'));
-const trimSentence = (text: string, max = 400) => {
-  const t = text.slice(0, max);
-  if (text.length <= max) return t;
-  const cut = Math.max(
-    t.lastIndexOf('. '),
-    t.lastIndexOf('! '),
-    t.lastIndexOf('? '),
-    t.lastIndexOf('। '),
-  );
-  if (cut > max * 0.4) return t.slice(0, cut + 1);
-  const sp = t.lastIndexOf(' ');
-  return (sp > max * 0.5 ? t.slice(0, sp) : t) + '…';
-};
 const identity = (articles: any[]) =>
   articles
     .map((a) => a.url)
@@ -41,14 +29,19 @@ const groups = evidence.grouping.groups
 const stories = groups.map((g: any) => {
   const items = g.items;
   const counts: Record<string, number> = {};
-  for (const it of items)
-    if (data.monitored_sides.includes(it.side)) counts[it.side] = (counts[it.side] ?? 0) + 1;
-  const best = items.reduce((a: any, b: any) =>
-    (b.fulltext || b.summary).length > (a.fulltext || a.summary).length ? b : a,
+  for (const item of items)
+    if (data.monitored_sides.includes(item.side)) counts[item.side] = (counts[item.side] ?? 0) + 1;
+  const best = items.reduce((currentBest: any, candidate: any) =>
+    (candidate.fulltext || candidate.summary).length >
+    (currentBest.fulltext || currentBest.summary).length
+      ? candidate
+      : currentBest,
   );
   const story = {
-    headline: items.reduce((a: any, b: any) => (b.title.length > a.title.length ? b : a)).title,
-    summary: trimSentence(best.fulltext || best.summary),
+    headline: items.reduce((currentBest: any, candidate: any) =>
+      candidate.title.length > currentBest.title.length ? candidate : currentBest,
+    ).title,
+    summary: trimAtSentenceBoundary(best.fulltext || best.summary),
     synthesis_status: 'not_configured',
     caveats: accessCaveats(items),
     grouping_status: 'schema_assigned',
@@ -76,7 +69,7 @@ assert.equal(
   ids.length,
   evidence.grouping.groups.reduce((n: number, g: any) => n + g.items.length, 0),
 );
-writeFileSync(dest, JSON.stringify({ ...data, stories }, null, 1));
+await writeFile(dest, JSON.stringify({ ...data, stories }, null, 1));
 console.log(
   JSON.stringify({
     stories: stories.length,

@@ -5,7 +5,7 @@ stay viewable after a new run publishes.
 
 ## How it works
 
-1. `src/pipeline.ts` calls `archiveCurrentEdition` (`src/editions.ts`) just
+1. `src/application/pipeline.ts` calls `archiveCurrentEdition` (`src/persistence/editions.ts`) just
    before writing the new `site/data.json`. The previously published digest is
    copied byte-identically to `site/history/<edition-id>.json`, where the id is
    its `generated_at` at second precision (for example

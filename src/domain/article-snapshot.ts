@@ -57,17 +57,17 @@ export function snapshotStory(snapshot: any, grouping: any, storyId: string): Fe
   const groups = grouping.groups;
   const seen = new Set<string>();
   const names = new Set<string>();
-  for (const g of groups) {
+  for (const group of groups) {
     if (
-      typeof g.id !== 'string' ||
-      names.has(g.id) ||
-      !Array.isArray(g.articleIds) ||
-      !g.articleIds.length ||
-      g.grouping !== 'schema_assigned'
+      typeof group.id !== 'string' ||
+      names.has(group.id) ||
+      !Array.isArray(group.articleIds) ||
+      !group.articleIds.length ||
+      group.grouping !== 'schema_assigned'
     )
       throw new Error('Invalid grouping membership');
-    names.add(g.id);
-    for (const id of g.articleIds) {
+    names.add(group.id);
+    for (const id of group.articleIds) {
       if (typeof id !== 'string' || seen.has(id) || !Object.hasOwn(snapshot.articles, id))
         throw new Error('Duplicate or unknown grouping membership');
       seen.add(id);
@@ -75,10 +75,10 @@ export function snapshotStory(snapshot: any, grouping: any, storyId: string): Fe
   }
   if (seen.size !== Object.keys(snapshot.articles).length)
     throw new Error('Incomplete snapshot article coverage');
-  const group = groups.find((g: any) => g.id === storyId);
-  if (!group) throw new Error('Unknown story ID');
+  const selectedGroup = groups.find((candidate: any) => candidate.id === storyId);
+  if (!selectedGroup) throw new Error('Unknown story ID');
   return resolveArticles(
-    group.articleIds,
+    selectedGroup.articleIds,
     new Map(Object.entries(snapshot.articles)) as Map<string, FeedItem>,
   );
 }

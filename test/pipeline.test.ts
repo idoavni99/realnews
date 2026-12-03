@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFeed, decodeEntities, parseI24News } from '../src/rss.ts';
-import { clusterItems } from '../src/cluster.ts';
-import { normTokens, extractArticlePage } from '../src/extract.ts';
-import { loadConfig, normalizeSide, type Source } from '../src/config.ts';
+import { fileURLToPath } from 'node:url';
+import { parseFeed, decodeEntities, parseI24News } from '../src/domain/rss.ts';
+import { clusterItems } from '../src/domain/cluster.ts';
+import { normTokens, extractArticlePage } from '../src/domain/extract.ts';
+import { loadConfig, normalizeSide, type Source } from '../src/domain/config.ts';
+
+const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 
 const SRC: Source = { id: 't', name: 'Test', side: 'unknown', rss: 'https://example.com/rss' };
 
@@ -55,8 +58,8 @@ test('decodeEntities handles numeric entities', () => {
   assert.equal(decodeEntities('a&#45;b'), 'a-b');
 });
 
-test('real sources.yaml parses with valid neutral sides', () => {
-  const cfg = loadConfig(new URL('..', import.meta.url).pathname);
+test('real sources.yaml parses with valid neutral sides', async () => {
+  const cfg = await loadConfig(repositoryRoot);
   assert.ok(cfg.sources.length >= 5);
   for (const s of cfg.sources) {
     assert.ok(
@@ -98,8 +101,8 @@ test('RSS publication dates unwrap CDATA for the real time window', () => {
   assert.ok(Number.isFinite(Date.parse(parseFeed(xml, SRC)[0].published)));
 });
 
-test('Haaretz remains RSS-only to respect premium access', () => {
-  const cfg = loadConfig(new URL('..', import.meta.url).pathname);
+test('Haaretz remains RSS-only to respect premium access', async () => {
+  const cfg = await loadConfig(repositoryRoot);
   assert.equal(cfg.sources.find((s) => s.id === 'haaretz')?.extraction, 'rss_only');
 });
 
@@ -137,7 +140,7 @@ test('ambiguous near-match chain stays separate before synthesis', () => {
   assert.equal(groups[0].items.length, 1);
 });
 
-import { validateSynthesis, synthesisInput } from '../src/synthesis.ts';
+import { validateSynthesis, synthesisInput } from '../src/domain/synthesis.ts';
 test('synthesis rejects invented evidence and attribution to absent side', () => {
   const items = [{ ...parseFeed(FEED, SRC)[0], side: 'left' }];
   const valid = {
@@ -183,7 +186,7 @@ test('side-only output rejects generated event/comparison fields', () => {
   assert.throws(() => validateSynthesis(value, items), /Unexpected synthesis field/);
 });
 
-import { validateVerdicts } from '../src/verification.ts';
+import { validateVerdicts } from '../src/domain/verification.ts';
 test('verifier requires one explicit verdict per candidate and reasons for rejection', () => {
   assert.throws(() => validateVerdicts({ verdicts: [] }, ['a']), /Incomplete/);
   assert.throws(
@@ -212,7 +215,7 @@ test('verifier requires one explicit verdict per candidate and reasons for rejec
   );
 });
 
-import { numberClaims } from '../src/synthesis.ts';
+import { numberClaims } from '../src/domain/synthesis.ts';
 test('quantity normalization accepts Hebrew digit paraphrase but not changed quantities', () => {
   assert.deepEqual(numberClaims('כתשע שנים בשתי קדנציות'), new Set(['9', '2']));
   assert.deepEqual(numberClaims('כ-9 שנים בשתי קדנציות'), new Set(['9', '2']));
@@ -235,7 +238,7 @@ test('quantity normalization accepts Hebrew digit paraphrase but not changed qua
   assert.throws(() => validateSynthesis(value, fixture.input), /Unsupported number/);
 });
 
-import { accessCaveats } from '../src/synthesis.ts';
+import { accessCaveats } from '../src/domain/synthesis.ts';
 test('access caveats are deterministic metadata, not generated prose', () => {
   const a = parseFeed(FEED, SRC)[0];
   assert.deepEqual(accessCaveats([{ ...a, extraction: 'lead_only' }]), [
@@ -249,8 +252,8 @@ test('access caveats are deterministic metadata, not generated prose', () => {
   assert.throws(() => validateSynthesis(value, [a]), /Unexpected synthesis field/);
 });
 
-import { synthesizeStory } from '../src/synthesis.ts';
-import { verifyCandidates } from '../src/verification.ts';
+import { synthesizeStory } from '../src/domain/synthesis.ts';
+import { verifyCandidates } from '../src/domain/verification.ts';
 test('final sides-only model and verifier contract accepts evidence and fails closed', async () => {
   const original = globalThis.fetch;
   const items = [{ ...parseFeed(FEED, SRC)[0], side: 'left' }];
@@ -345,7 +348,7 @@ test('same generic accident wording across outlets with different locations stay
   assert.equal(clusterItems([a, b]).length, 2);
 });
 
-import { weightedCoverage, groupOf } from '../src/config.ts';
+import { weightedCoverage, groupOf } from '../src/domain/config.ts';
 test('weighted coverage: half weights go to the side and to center; counts stay actual', () => {
   const c = weightedCoverage({ left: 2, center_left: 2, center: 1, center_right: 1, right: 1 });
   assert.deepEqual(c, { left: 3, center: 2.5, right: 1.5, denominator: 7 });
@@ -410,8 +413,8 @@ test('synthesis attribution accepts center_left articles under the left group on
   assert.equal(synthesisInput(items)[1].side, 'left');
 });
 
-test('owner sources.yaml hyphen tags load as supported categories', () => {
-  const cfg = loadConfig(process.cwd());
+test('owner sources.yaml hyphen tags load as supported categories', async () => {
+  const cfg = await loadConfig(process.cwd());
   assert.ok(cfg.sources.length > 0);
   assert.ok(
     cfg.sources.every((x) => x.side !== 'unknown'),
@@ -420,15 +423,15 @@ test('owner sources.yaml hyphen tags load as supported categories', () => {
   );
 });
 
-test('owner per-source ingestion cap is eight', () => {
-  assert.equal(loadConfig(new URL('..', import.meta.url).pathname).maxArticlesPerSource, 8);
+test('owner per-source ingestion cap is eight', async () => {
+  assert.equal((await loadConfig(repositoryRoot)).maxArticlesPerSource, 8);
 });
 
-import { withinArticleWindow } from '../src/rss.ts';
-test('owner twelve-hour window uses publication time before grouping and skips unknown timestamps', () => {
+import { withinArticleWindow } from '../src/domain/rss.ts';
+test('owner twelve-hour window uses publication time before grouping and skips unknown timestamps', async () => {
   const now = Date.parse('2026-11-08T19:00:00+02:00');
   const a = parseFeed(FEED, SRC)[0];
-  assert.equal(loadConfig(new URL('..', import.meta.url).pathname).windowHours, 12);
+  assert.equal((await loadConfig(repositoryRoot)).windowHours, 12);
   for (const [published, expected] of [
     ['2026-11-08T07:00:00+02:00', true],
     ['2026-11-08T06:59:59+02:00', false],

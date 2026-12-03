@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { articleRegistry, articleId, resolveArticles } from '../src/article-registry.ts';
-import { synthesisInput } from '../src/synthesis.ts';
-import { extractArticlePage } from '../src/extract.ts';
-import { groupArticles } from '../src/grouping.ts';
+import { articleRegistry, articleId, resolveArticles } from '../src/domain/article-registry.ts';
+import { synthesisInput } from '../src/domain/synthesis.ts';
+import { extractArticlePage } from '../src/domain/extract.ts';
+import { groupArticles } from '../src/domain/grouping.ts';
 const item = {
   source: 'test',
   sourceName: 'test',

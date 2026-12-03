@@ -3,15 +3,19 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generationFallback, decisionFallback, requestBudget } from '../src/decision-fallback.ts';
+import {
+  generationFallback,
+  decisionFallback,
+  requestBudget,
+} from '../src/domain/decision-fallback.ts';
 import {
   backupRouterModel,
   createLlmClient,
   createOpenRouterClient,
   LlmOutputError,
   type LlmClient,
-} from '../src/llm.ts';
-import { auditedClient } from '../src/call-audit.ts';
+} from '../src/integrations/llm.ts';
+import { auditedClient } from '../src/persistence/call-audit.ts';
 
 const request = {
   label: 'Synthesis' as const,

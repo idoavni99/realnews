@@ -88,7 +88,7 @@ jobs:
           # route stops and generation continues on the free fallback.
           REALNEWS_RUN_BUDGET_USD: '0.5'
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: node src/pipeline.ts
+        run: node src/application/pipeline.ts
       - name: Save verified synthesis checkpoints
         if: always()
         uses: actions/cache/save@v4

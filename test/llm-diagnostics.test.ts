@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createOpenRouterClient, LlmOutputError } from '../src/llm.ts';
+import { createOpenRouterClient, LlmOutputError } from '../src/integrations/llm.ts';
 const req = {
   label: 'Grouping',
   system: 's',
@@ -89,7 +89,7 @@ test('malformed, empty and truncated outputs fail with metadata, never raw respo
 });
 
 test('flat grouping schema reaches transport with required article and target enums', async () => {
-  const { groupingSchema } = await import('../src/grouping.ts');
+  const { groupingSchema } = await import('../src/domain/grouping.ts');
   const old = globalThis.fetch;
   try {
     globalThis.fetch = async (_u, init) => {
@@ -176,7 +176,7 @@ test('auto router gets cost tier and allowlist as a plugin, only for auto and on
 });
 
 test('auto-router env parsing: unset stays off, values validate, models split cleanly', async () => {
-  const { autoRouterOptionsFromEnv } = await import('../src/llm.ts');
+  const { autoRouterOptionsFromEnv } = await import('../src/integrations/llm.ts');
   assert.equal(autoRouterOptionsFromEnv({}), undefined);
   assert.deepEqual(autoRouterOptionsFromEnv({ REALNEWS_AUTO_COST_TIER: 'low' }), {
     costTier: 'low',

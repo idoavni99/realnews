@@ -90,7 +90,7 @@ test('published full-feed data has every completed group and no article duplicat
   assert.ok(Array.isArray(data.stories));
   const urls = data.stories.flatMap((s) => s.articles.map((a) => a.url));
   assert.equal(new Set(urls).size, urls.length);
-  const pipeline = readFileSync(new URL('../src/pipeline.ts', import.meta.url), 'utf8');
+  const pipeline = readFileSync(new URL('../src/application/pipeline.ts', import.meta.url), 'utf8');
   assert.ok(!/slice\(0,\s*30\)/.test(pipeline));
 });
 

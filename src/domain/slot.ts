@@ -16,17 +16,25 @@ function zoneOffsetMs(utcMs: number): number {
     minute: 'numeric',
     second: 'numeric',
   }).formatToParts(new Date(utcMs));
-  const n = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  const asUtc = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+  const partValue = (partType: string) =>
+    Number(parts.find((part) => part.type === partType)!.value);
+  const asUtc = Date.UTC(
+    partValue('year'),
+    partValue('month') - 1,
+    partValue('day'),
+    partValue('hour'),
+    partValue('minute'),
+    partValue('second'),
+  );
   return asUtc - Math.floor(utcMs / 1000) * 1000;
 }
 
-function localWallToUtcMs(y: number, m: number, d: number, hour: number): number {
-  const guess = Date.UTC(y, m - 1, d, hour);
+function localWallToUtcMs(year: number, month: number, day: number, hour: number): number {
+  const localTimestamp = Date.UTC(year, month - 1, day, hour);
   // Two passes handle a DST change between the guess and the real instant.
-  let ms = guess - zoneOffsetMs(guess);
-  ms = guess - zoneOffsetMs(ms);
-  return ms;
+  let utcTimestamp = localTimestamp - zoneOffsetMs(localTimestamp);
+  utcTimestamp = localTimestamp - zoneOffsetMs(utcTimestamp);
+  return utcTimestamp;
 }
 
 /** Start (UTC ms) of the most recent slot at or before `nowMs`. */

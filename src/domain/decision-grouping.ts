@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { LlmOutputError } from './llm.ts';
+import { LlmOutputError } from '../integrations/llm.ts';
 import { articleId, articleRegistry, resolveArticles } from './article-registry.ts';
 import {
   sourceRoundRobin,

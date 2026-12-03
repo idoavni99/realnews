@@ -11,9 +11,9 @@ import {
   groupingSchema,
   validateAssignments,
   validateMerges,
-} from '../src/grouping.ts';
-import type { LlmClient, LlmRequest } from '../src/llm.ts';
-import type { FeedItem } from '../src/rss.ts';
+} from '../src/domain/grouping.ts';
+import type { LlmClient, LlmRequest } from '../src/integrations/llm.ts';
+import type { FeedItem } from '../src/domain/rss.ts';
 
 const FIXED = estTokens(GROUPING_INSTRUCTIONS) + estTokens(JSON.stringify(groupingSchema([])));
 const mk = (n: number, title: string, source = 'ynet', lead = 'פתיח ' + title): FeedItem =>
@@ -551,7 +551,7 @@ test('flat schema requires article ID and one target, with no branching', () => 
 });
 
 test('active source heads are time-ordered each round without a hard time cutoff', async () => {
-  const { sourceRoundRobin } = await import('../src/grouping.ts');
+  const { sourceRoundRobin } = await import('../src/domain/grouping.ts');
   const a = mk(1, 'a early', 'alpha'),
     a2 = mk(9, 'a late', 'alpha'),
     b = mk(2, 'b early', 'beta'),
@@ -622,7 +622,7 @@ test('checkpoint retains publication range and latest evidence through compactio
 });
 
 test('unknown publication times skip temporal ordering but retain continuous source round-robin', async () => {
-  const { sourceRoundRobin } = await import('../src/grouping.ts');
+  const { sourceRoundRobin } = await import('../src/domain/grouping.ts');
   const items = [
     mk(9, 'late A', 'one'),
     { ...mk(7, 'unknown B', 'two'), published: '' },
@@ -670,7 +670,7 @@ test('110 distinct articles retain every checkpoint ID within bounded full-feed 
   }
 });
 
-import { LlmOutputError } from '../src/llm.ts';
+import { LlmOutputError } from '../src/integrations/llm.ts';
 const grp = { batchTokens: 8000, maxArticlesPerBatch: 2, checkpointShare: 0.3, leadChars: 200 };
 const six = () => [1, 2, 3, 4, 5, 6].map((n) => mk(n, `E${n}: ${n}`, 'ynet', 'x'.repeat(200)));
 

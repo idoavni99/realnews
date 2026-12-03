@@ -16,7 +16,7 @@ import {
   editionId,
   readEditionIndex,
   MAX_PAST_EDITIONS,
-} from '../src/editions.ts';
+} from '../src/persistence/editions.ts';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'realnews-editions-'));
@@ -46,26 +46,26 @@ test('editionId is second-precision and URL safe', () => {
   assert.throws(() => editionId('not-a-date'));
 });
 
-test('archive returns null without a previous digest or with a malformed one', () => {
+test('archive returns null without a previous digest or with a malformed one', async () => {
   const f = fixture();
   try {
-    assert.equal(archiveCurrentEdition(f.root), null);
+    assert.equal(await archiveCurrentEdition(f.root), null);
     writeFileSync(join(f.root, 'site', 'data.json'), 'not json');
-    assert.equal(archiveCurrentEdition(f.root), null);
+    assert.equal(await archiveCurrentEdition(f.root), null);
     writeFileSync(join(f.root, 'site', 'data.json'), JSON.stringify({ stories: [] }));
-    assert.equal(archiveCurrentEdition(f.root), null);
+    assert.equal(await archiveCurrentEdition(f.root), null);
     assert.equal(existsSync(join(f.root, 'site', 'history')), false);
   } finally {
     f.cleanup();
   }
 });
 
-test('archive copies the digest byte-identically and indexes it newest first', () => {
+test('archive copies the digest byte-identically and indexes it newest first', async () => {
   const f = fixture();
   try {
     f.putDigest('2026-11-13T06:00:00.000Z', 2);
     const before = readFileSync(join(f.root, 'site', 'data.json'), 'utf8');
-    const first = archiveCurrentEdition(f.root);
+    const first = await archiveCurrentEdition(f.root);
     assert.equal(first?.id, '2026-11-13T06-00-00Z');
     assert.equal(first?.stories, 2);
     assert.equal(
@@ -73,8 +73,8 @@ test('archive copies the digest byte-identically and indexes it newest first', (
       before,
     );
     f.putDigest('2026-11-13T18:00:00.000Z', 5);
-    archiveCurrentEdition(f.root);
-    const index = readEditionIndex(join(f.root, 'site'));
+    await archiveCurrentEdition(f.root);
+    const index = await readEditionIndex(join(f.root, 'site'));
     assert.deepEqual(
       index.map((e) => e.id),
       ['2026-11-13T18-00-00Z', '2026-11-13T06-00-00Z'],
@@ -84,7 +84,7 @@ test('archive copies the digest byte-identically and indexes it newest first', (
   }
 });
 
-test('archive keeps at most MAX_PAST_EDITIONS and prunes older files', () => {
+test('archive keeps at most MAX_PAST_EDITIONS and prunes older files', async () => {
   const f = fixture();
   try {
     const stamps = [
@@ -96,9 +96,9 @@ test('archive keeps at most MAX_PAST_EDITIONS and prunes older files', () => {
     ];
     for (const stamp of stamps) {
       f.putDigest(stamp, 1);
-      archiveCurrentEdition(f.root);
+      await archiveCurrentEdition(f.root);
     }
-    const index = readEditionIndex(join(f.root, 'site'));
+    const index = await readEditionIndex(join(f.root, 'site'));
     assert.equal(index.length, MAX_PAST_EDITIONS);
     assert.deepEqual(
       index.map((e) => e.id),
@@ -119,20 +119,20 @@ test('archive keeps at most MAX_PAST_EDITIONS and prunes older files', () => {
   }
 });
 
-test('re-archiving the same digest is idempotent and missing files drop out of the index', () => {
+test('re-archiving the same digest is idempotent and missing files drop out of the index', async () => {
   const f = fixture();
   try {
     f.putDigest('2026-11-13T06:00:00Z', 1);
-    archiveCurrentEdition(f.root);
-    archiveCurrentEdition(f.root);
-    assert.equal(readEditionIndex(join(f.root, 'site')).length, 1);
+    await archiveCurrentEdition(f.root);
+    await archiveCurrentEdition(f.root);
+    assert.equal((await readEditionIndex(join(f.root, 'site'))).length, 1);
     f.putDigest('2026-11-14T06:00:00Z', 1);
-    archiveCurrentEdition(f.root);
+    await archiveCurrentEdition(f.root);
     rmSync(join(f.root, 'site', 'history', '2026-11-13T06-00-00Z.json'));
     f.putDigest('2026-11-15T06:00:00Z', 1);
-    archiveCurrentEdition(f.root);
+    await archiveCurrentEdition(f.root);
     assert.deepEqual(
-      readEditionIndex(join(f.root, 'site')).map((e) => e.id),
+      (await readEditionIndex(join(f.root, 'site'))).map((e) => e.id),
       ['2026-11-15T06-00-00Z', '2026-11-14T06-00-00Z'],
     );
   } finally {

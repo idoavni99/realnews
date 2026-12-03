@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runPolicy } from '../src/run-policy.ts';
+import { runPolicy } from '../src/application/run-policy.ts';
 import { publicationGate } from '../scripts/publication-gate.ts';
 test('grouping and synthesis are independent, missing provider and bad call cap fail', () => {
   assert.throws(() => runPolicy({}), /no configured/);

@@ -8,9 +8,9 @@ import {
   costCapLlm,
   canFailOver,
   generationFallback,
-} from '../src/decision-fallback.ts';
-import { LlmOutputError, type LlmClient } from '../src/llm.ts';
-import type { DecisionClient } from '../src/decisions.ts';
+} from '../src/domain/decision-fallback.ts';
+import { LlmOutputError, type LlmClient } from '../src/integrations/llm.ts';
+import type { DecisionClient } from '../src/domain/decisions.ts';
 
 const request = {
   label: 'Grouping' as const,

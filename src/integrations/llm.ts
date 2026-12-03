@@ -45,7 +45,7 @@ export interface LlmResponse {
   diagnostics?: LlmDiagnostics;
 }
 export interface LlmClient {
-  generateJson(req: LlmRequest): Promise<LlmResponse>;
+  generateJson(request: LlmRequest): Promise<LlmResponse>;
 }
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
@@ -112,60 +112,64 @@ export function createOpenRouterClient(
         }
       : undefined;
   return {
-    async generateJson(req) {
-      const r = await fetch(OPENROUTER_URL, {
+    async generateJson(request) {
+      const response = await fetch(OPENROUTER_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({
           model,
           provider: { require_parameters: true },
           ...(autoRouterPlugin ? { plugins: [autoRouterPlugin] } : {}),
-          temperature: req.temperature,
-          max_tokens: req.maxOutputTokens,
+          temperature: request.temperature,
+          max_tokens: request.maxOutputTokens,
           // Low reasoning effort everywhere: hidden reasoning tokens count against
           // max_tokens, and at default effort they repeatedly truncated synthesis.
           reasoning: { effort: 'low' },
           messages: [
-            { role: 'system', content: req.system },
-            { role: 'user', content: JSON.stringify(req.input) },
+            { role: 'system', content: request.system },
+            { role: 'user', content: JSON.stringify(request.input) },
           ],
           response_format: {
             type: 'json_schema',
-            json_schema: { name: req.label, strict: true, schema: toJsonSchema(req.schema) },
+            json_schema: {
+              name: request.label,
+              strict: true,
+              schema: toJsonSchema(request.schema),
+            },
           },
         }),
         signal: AbortSignal.timeout(90000),
       });
-      if (!r.ok)
-        throw new LlmOutputError(`${req.label} HTTP ${r.status}`, {
+      if (!response.ok)
+        throw new LlmOutputError(`${request.label} HTTP ${response.status}`, {
           requested_model: model,
           content_chars: 0,
-          http_status: r.status,
-          retry_after: r.headers.get('retry-after')?.slice(0, 120),
+          http_status: response.status,
+          retry_after: response.headers.get('retry-after')?.slice(0, 120),
         });
-      const d = await r.json();
-      const c = d.choices?.[0];
-      const text = c?.message?.content;
+      const responseBody = await response.json();
+      const firstChoice = responseBody.choices?.[0];
+      const text = firstChoice?.message?.content;
       const diagnostics: LlmDiagnostics = {
         requested_model: model,
-        model: d.model,
-        provider: d.provider,
-        finish_reason: c?.finish_reason,
-        native_finish_reason: c?.native_finish_reason,
-        usage: d.usage,
+        model: responseBody.model,
+        provider: responseBody.provider,
+        finish_reason: firstChoice?.finish_reason,
+        native_finish_reason: firstChoice?.native_finish_reason,
+        usage: responseBody.usage,
         content_chars: typeof text === 'string' ? text.length : 0,
       };
-      if (c?.finish_reason === 'length')
-        throw new LlmOutputError(`Truncated ${req.label}: output token limit`, diagnostics);
+      if (firstChoice?.finish_reason === 'length')
+        throw new LlmOutputError(`Truncated ${request.label}: output token limit`, diagnostics);
       if (!text || typeof text !== 'string')
-        throw new LlmOutputError(`Empty ${req.label}`, diagnostics);
+        throw new LlmOutputError(`Empty ${request.label}`, diagnostics);
       let json: unknown;
       try {
         json = JSON.parse(text);
       } catch {
-        throw new LlmOutputError(`Invalid JSON ${req.label}`, diagnostics);
+        throw new LlmOutputError(`Invalid JSON ${request.label}`, diagnostics);
       }
-      return { json, usage: d.usage, diagnostics };
+      return { json, usage: responseBody.usage, diagnostics };
     },
   };
 }

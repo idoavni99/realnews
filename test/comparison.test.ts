@@ -9,12 +9,16 @@ import {
   synthesizeStory,
   validateComparison,
   validateSynthesis,
-} from '../src/synthesis.ts';
-import { summarizeStories, summaryCache, summaryFingerprint } from '../src/summary-runner.ts';
-import { decisionVerifier } from '../src/decision-verification.ts';
-import type { DecisionClient } from '../src/decisions.ts';
-import type { FeedItem } from '../src/rss.ts';
-import type { LlmClient } from '../src/llm.ts';
+} from '../src/domain/synthesis.ts';
+import {
+  summarizeStories,
+  summaryCache,
+  summaryFingerprint,
+} from '../src/application/summary-runner.ts';
+import { decisionVerifier } from '../src/domain/decision-verification.ts';
+import type { DecisionClient } from '../src/domain/decisions.ts';
+import type { FeedItem } from '../src/domain/rss.ts';
+import type { LlmClient } from '../src/integrations/llm.ts';
 
 const item = (id: string, side: FeedItem['side'], text = 'טקסט מקור'): FeedItem => ({
   source: id,

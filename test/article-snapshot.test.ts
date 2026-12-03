@@ -4,8 +4,8 @@ import {
   createArticleSnapshot,
   validateArticleSnapshot,
   snapshotStory,
-} from '../src/article-snapshot.ts';
-import { articleId } from '../src/article-registry.ts';
+} from '../src/domain/article-snapshot.ts';
+import { articleId } from '../src/domain/article-registry.ts';
 const a = {
   source: 's',
   sourceName: 's',

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { attachSummaryMembership } from '../src/synthesis.ts';
+import { attachSummaryMembership } from '../src/domain/synthesis.ts';
 const corpus = JSON.parse(
   readFileSync(new URL('./fixtures/verifier-quality-bezeq.json', import.meta.url), 'utf8'),
 );

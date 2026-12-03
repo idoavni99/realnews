@@ -15,7 +15,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { FeedItem } from './rss.ts';
-import { LlmOutputError, type LlmClient, type LlmDiagnostics } from './llm.ts';
+import { LlmOutputError, type LlmClient, type LlmDiagnostics } from '../integrations/llm.ts';
 
 export interface GroupingConfig {
   /** Estimated total tokens per call, including schema and requested completion allowance. */
@@ -94,35 +94,44 @@ export interface GroupingResult {
 }
 
 export function validateGroupingConfig(input: Partial<GroupingConfig>): GroupingConfig {
-  const cfg = { ...DEFAULT_GROUPING, ...input };
+  const groupingConfig = { ...DEFAULT_GROUPING, ...input };
   for (const key of ['batchTokens', 'leadChars', 'maxCalls', 'maxOutputTokens'] as const)
-    if (!Number.isSafeInteger(cfg[key]) || cfg[key] <= 0)
+    if (!Number.isSafeInteger(groupingConfig[key]) || groupingConfig[key] <= 0)
       throw new Error('Invalid grouping config: ' + key);
   if (
-    cfg.outputTokensPerArticle !== undefined &&
-    (!Number.isSafeInteger(cfg.outputTokensPerArticle) ||
-      cfg.outputTokensPerArticle < 160 ||
-      cfg.outputTokensPerArticle > Math.floor(Number.MAX_SAFE_INTEGER / 1000))
+    groupingConfig.outputTokensPerArticle !== undefined &&
+    (!Number.isSafeInteger(groupingConfig.outputTokensPerArticle) ||
+      groupingConfig.outputTokensPerArticle < 160 ||
+      groupingConfig.outputTokensPerArticle > Math.floor(Number.MAX_SAFE_INTEGER / 1000))
   )
     throw new Error('Invalid grouping config: outputTokensPerArticle');
-  if (cfg.maxOutputTokens < 160)
+  if (groupingConfig.maxOutputTokens < 160)
     throw new Error('Invalid grouping config: maxOutputTokens must be >=160');
   if (
-    cfg.maxArticlesPerBatch !== undefined &&
-    (!Number.isSafeInteger(cfg.maxArticlesPerBatch) || cfg.maxArticlesPerBatch <= 0)
+    groupingConfig.maxArticlesPerBatch !== undefined &&
+    (!Number.isSafeInteger(groupingConfig.maxArticlesPerBatch) ||
+      groupingConfig.maxArticlesPerBatch <= 0)
   )
     throw new Error('Invalid grouping config: maxArticlesPerBatch');
-  if (!Number.isFinite(cfg.checkpointShare) || cfg.checkpointShare <= 0 || cfg.checkpointShare >= 1)
+  if (
+    !Number.isFinite(groupingConfig.checkpointShare) ||
+    groupingConfig.checkpointShare <= 0 ||
+    groupingConfig.checkpointShare >= 1
+  )
     throw new Error('Invalid grouping config: checkpointShare');
-  if (!Number.isSafeInteger(cfg.delayMs) || cfg.delayMs < 0 || typeof cfg.reconcile !== 'boolean')
+  if (
+    !Number.isSafeInteger(groupingConfig.delayMs) ||
+    groupingConfig.delayMs < 0 ||
+    typeof groupingConfig.reconcile !== 'boolean'
+  )
     throw new Error('Invalid grouping config: delay/reconcile');
-  return cfg;
+  return groupingConfig;
 }
 export const publication = (value: string): string | null =>
   Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 const time = (value: string) => Date.parse(value) || 0;
-function updateDescriptor(story: StoryState, it: FeedItem) {
-  const published = publication(it.published);
+function updateDescriptor(story: StoryState, item: FeedItem) {
+  const published = publication(item.published);
   if (published) {
     if (!story.published_from || published < story.published_from) story.published_from = published;
     if (!story.published_to || published > story.published_to) story.published_to = published;
@@ -132,11 +141,11 @@ function updateDescriptor(story: StoryState, it: FeedItem) {
     !story.latest.published ||
     (published && published >= story.latest.published)
   )
-    story.latest = { title: it.title, published, source: it.sourceName };
+    story.latest = { title: item.title, published, source: item.sourceName };
 }
 
 /** Rough character-based estimate for Hebrew/mixed text. A HEURISTIC with no guarantee: the provider's real tokenizer may count more. Keep batchTokens well under the real model limit. */
-export const estTokens = (s: string): number => Math.ceil(s.length / 2);
+export const estTokens = (text: string): number => Math.ceil(text.length / 2);
 
 export { canonicalUrl, articleId } from './article-registry.ts';
 import { articleId, articleRegistry, resolveArticles } from './article-registry.ts';
@@ -168,7 +177,7 @@ export function groupingSchema(knownIds: string[], articleIds: string[] = []) {
   if (articleIds.length) item.properties.article_id.enum = articleIds;
   item.properties.target.enum = [
     ...knownIds,
-    ...Array.from({ length: Math.max(articleIds.length, 1) }, (_, i) => 'new:' + (i + 1)),
+    ...Array.from({ length: Math.max(articleIds.length, 1) }, (_, index) => 'new:' + (index + 1)),
   ];
   schema.properties.assignments.minItems = articleIds.length;
   schema.properties.assignments.maxItems = articleIds.length;
@@ -219,17 +228,18 @@ export function sourceRoundRobin(items: FeedItem[]): FeedItem[] {
   // Unknown timestamps have no safe chronological position. If any are missing,
   // preserve input order within outlets and outlet encounter order for each round.
   // Do not use hashes, guessed dates or epoch zero as publication-time substitutes.
-  const temporalOrder = items.every((it) => publication(it.published) !== null);
+  const temporalOrder = items.every((item) => publication(item.published) !== null);
   const sorted = temporalOrder
     ? [...items].sort(
-        (a, b) =>
-          time(a.published) - time(b.published) || articleId(a.url).localeCompare(articleId(b.url)),
+        (firstItem, secondItem) =>
+          time(firstItem.published) - time(secondItem.published) ||
+          articleId(firstItem.url).localeCompare(articleId(secondItem.url)),
       )
     : [...items];
   const buckets = new Map<string, FeedItem[]>();
-  for (const it of sorted) {
-    if (!buckets.has(it.source)) buckets.set(it.source, []);
-    buckets.get(it.source)!.push(it);
+  for (const item of sorted) {
+    if (!buckets.has(item.source)) buckets.set(item.source, []);
+    buckets.get(item.source)!.push(item);
   }
   const out: FeedItem[] = [];
   while (buckets.size) {
@@ -237,7 +247,9 @@ export function sourceRoundRobin(items: FeedItem[]): FeedItem[] {
     // publication times adjacent without imposing a time window or dropping late coverage.
     const round = temporalOrder
       ? [...buckets.entries()].sort(
-          (a, b) => time(a[1][0].published) - time(b[1][0].published) || a[0].localeCompare(b[0]),
+          (firstSource, secondSource) =>
+            time(firstSource[1][0].published) - time(secondSource[1][0].published) ||
+            firstSource[0].localeCompare(secondSource[0]),
         )
       : [...buckets.entries()];
     for (const [source, rows] of round) {
@@ -248,8 +260,8 @@ export function sourceRoundRobin(items: FeedItem[]): FeedItem[] {
   return out;
 }
 
-const lead = (it: FeedItem, n: number) =>
-  (it.fulltext || it.summary || '').replace(/\s+/g, ' ').slice(0, n);
+const lead = (item: FeedItem, characterLimit: number) =>
+  (item.fulltext || item.summary || '').replace(/\s+/g, ' ').slice(0, characterLimit);
 
 /**
  * Compact the checkpoint WITHOUT dropping any story: full -> no brief -> short titles (ids and counts always kept).
@@ -261,84 +273,109 @@ export function compactCheckpoint(
   soft: number,
   hard: number = soft,
 ): { stories: CkStory[]; level: 0 | 1 | 2; fits: boolean } {
-  const size = (x: CkStory[]) => estTokens(JSON.stringify(x));
-  const full: CkStory[] = stories.map((s) => ({
-    id: s.id,
-    title: s.title,
-    brief: s.brief,
-    count: s.members.length,
-    published_from: s.published_from,
-    published_to: s.published_to,
-    latest: s.latest,
+  const estimateSize = (checkpointStories: CkStory[]) =>
+    estTokens(JSON.stringify(checkpointStories));
+  const completeCheckpoint: CkStory[] = stories.map((story) => ({
+    id: story.id,
+    title: story.title,
+    brief: story.brief,
+    count: story.members.length,
+    published_from: story.published_from,
+    published_to: story.published_to,
+    latest: story.latest,
   }));
-  if (size(full) <= soft) return { stories: full, level: 0, fits: true };
-  const noBrief: CkStory[] = full.map(({ brief: _b, ...r }) => r);
-  if (size(noBrief) <= soft) return { stories: noBrief, level: 1, fits: true };
-  const short: CkStory[] = noBrief.map((s) => ({
-    ...s,
-    title: s.title.slice(0, 50),
-    ...(s.latest ? { latest: { ...s.latest, title: s.latest.title.slice(0, 50) } } : {}),
+  if (estimateSize(completeCheckpoint) <= soft)
+    return { stories: completeCheckpoint, level: 0, fits: true };
+  const checkpointWithoutBriefs: CkStory[] = completeCheckpoint.map(
+    ({ brief: _brief, ...story }) => story,
+  );
+  if (estimateSize(checkpointWithoutBriefs) <= soft)
+    return { stories: checkpointWithoutBriefs, level: 1, fits: true };
+  const checkpointWithShortTitles: CkStory[] = checkpointWithoutBriefs.map((story) => ({
+    ...story,
+    title: story.title.slice(0, 50),
+    ...(story.latest
+      ? { latest: { ...story.latest, title: story.latest.title.slice(0, 50) } }
+      : {}),
   }));
-  return { stories: short, level: 2, fits: size(short) <= hard };
+  return {
+    stories: checkpointWithShortTitles,
+    level: 2,
+    fits: estimateSize(checkpointWithShortTitles) <= hard,
+  };
 }
 
 /** Output ceiling for one grouping call: per-article budget times NEW articles sent, else the fixed ceiling. */
 export const groupingOutputCeiling = (
-  cfg: Pick<GroupingConfig, 'outputTokensPerArticle' | 'maxOutputTokens'>,
+  groupingConfig: Pick<GroupingConfig, 'outputTokensPerArticle' | 'maxOutputTokens'>,
   newArticles: number,
-) => (cfg.outputTokensPerArticle ? cfg.outputTokensPerArticle * newArticles : cfg.maxOutputTokens);
+) =>
+  groupingConfig.outputTokensPerArticle
+    ? groupingConfig.outputTokensPerArticle * newArticles
+    : groupingConfig.maxOutputTokens;
 const FATAL = /HTTP (429|503|403)/;
 export type OutputFailureKind = 'content_filter' | 'truncated' | 'empty' | 'invalid';
 /** Classify a per-batch model output failure; undefined means transport or unknown (stops the run). */
-function outputFailureKind(e: unknown): OutputFailureKind | undefined {
-  const msg = (e as Error)?.message ?? '';
-  const fr = (e as LlmOutputError)?.diagnostics?.finish_reason;
-  const nfr = (e as LlmOutputError)?.diagnostics?.native_finish_reason;
-  if (fr === 'content_filter' || nfr === 'content_filter') return 'content_filter';
-  if (/^Truncated /.test(msg) || fr === 'length') return 'truncated';
-  if (/^Empty /.test(msg)) return 'empty';
-  if (/Invalid grouping|^Invalid JSON /.test(msg) || e instanceof SyntaxError) return 'invalid';
+function outputFailureKind(error: unknown): OutputFailureKind | undefined {
+  const message = (error as Error)?.message ?? '';
+  const finishReason = (error as LlmOutputError)?.diagnostics?.finish_reason;
+  const nativeFinishReason = (error as LlmOutputError)?.diagnostics?.native_finish_reason;
+  if (finishReason === 'content_filter' || nativeFinishReason === 'content_filter')
+    return 'content_filter';
+  if (/^Truncated /.test(message) || finishReason === 'length') return 'truncated';
+  if (/^Empty /.test(message)) return 'empty';
+  if (/Invalid grouping|^Invalid JSON /.test(message) || error instanceof SyntaxError)
+    return 'invalid';
   return undefined;
 }
-const isBatchOutputFailure = (e: unknown) => outputFailureKind(e) !== undefined;
-const sleepDefault = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const isBatchOutputFailure = (error: unknown) => outputFailureKind(error) !== undefined;
+const sleepDefault = (delayMs: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, delayMs));
 
 export async function groupArticles(
   items: FeedItem[],
   llm: LlmClient | undefined,
-  cfgIn: Partial<GroupingConfig> = {},
+  inputConfig: Partial<GroupingConfig> = {},
   sleep: (ms: number) => Promise<void> = sleepDefault,
 ): Promise<GroupingResult> {
-  const cfg = validateGroupingConfig(cfgIn);
+  const groupingConfig = validateGroupingConfig(inputConfig);
   // Dedup by canonical URL, keep all originals addressable by stable id.
-  const byId = articleRegistry(items);
-  const queue = sourceRoundRobin([...byId.values()]).map((it) => articleId(it.url));
+  const articlesById = articleRegistry(items);
+  const queue = sourceRoundRobin([...articlesById.values()]).map((item) => articleId(item.url));
   const stories: StoryState[] = [];
   let nextStory = 1;
   let calls = 0;
   let stopped = !llm;
   const batches: BatchRecord[] = [];
   const singleton = (id: string) => {
-    const it = byId.get(id)!;
-    stories.push({ id: 's' + nextStory++, title: it.title, brief: lead(it, 160), members: [id] });
-    updateDescriptor(stories[stories.length - 1], it);
+    const item = articlesById.get(id)!;
+    stories.push({
+      id: 's' + nextStory++,
+      title: item.title,
+      brief: lead(item, 160),
+      members: [id],
+    });
+    updateDescriptor(stories[stories.length - 1], item);
   };
-  const softCk = Math.floor(cfg.batchTokens * cfg.checkpointShare);
+  const softCheckpointBudget = Math.floor(
+    groupingConfig.batchTokens * groupingConfig.checkpointShare,
+  );
   // Character-based estimate includes actual candidate schema and requested completion
   // allowance. It is not a tokenizer/context guarantee (including reasoning tokens).
   const OUT_BASE = 50,
     OUT_PER_ARTICLE = 30;
   const unvalidated = new Set<string>();
-  const markUnvalidated = (ids: string[]) => ids.forEach((i) => unvalidated.add(i));
+  const markUnvalidated = (articleIds: string[]) =>
+    articleIds.forEach((articleId) => unvalidated.add(articleId));
   const row = (id: string) => {
-    const it = byId.get(id)!;
+    const item = articlesById.get(id)!;
     return {
       id,
-      source: it.sourceName,
-      title: it.title,
-      published: publication(it.published),
-      lead: lead(it, cfg.leadChars),
-      evidence_access: it.extraction || 'lead_only',
+      source: item.sourceName,
+      title: item.title,
+      published: publication(item.published),
+      lead: lead(item, groupingConfig.leadChars),
+      evidence_access: item.extraction || 'lead_only',
     };
   };
   while (queue.length) {
@@ -348,7 +385,7 @@ export async function groupArticles(
       estTokens(
         JSON.stringify(
           groupingSchema(
-            stories.map((s) => s.id),
+            stories.map((story) => story.id),
             ids,
           ),
         ),
@@ -357,60 +394,63 @@ export async function groupArticles(
       checkpoint: { stories: checkpoint },
       new_articles: ids.map(row),
     });
-    const outputCeiling = (ids: string[]) => groupingOutputCeiling(cfg, ids.length);
+    const outputCeiling = (ids: string[]) => groupingOutputCeiling(groupingConfig, ids.length);
     const reserve = (ids: string[]) =>
       Math.max(outputCeiling(ids), OUT_BASE + OUT_PER_ARTICLE * ids.length);
     const hard =
-      cfg.batchTokens - fixed(one) - reserve(one) - estTokens(JSON.stringify(payloadFor(one, [])));
-    const ck = compactCheckpoint(stories, Math.min(softCk, hard), hard);
+      groupingConfig.batchTokens -
+      fixed(one) -
+      reserve(one) -
+      estTokens(JSON.stringify(payloadFor(one, [])));
+    const checkpoint = compactCheckpoint(stories, Math.min(softCheckpointBudget, hard), hard);
     const totalFor = (ids: string[]) =>
-      fixed(ids) + estTokens(JSON.stringify(payloadFor(ids, ck.stories))) + reserve(ids);
+      fixed(ids) + estTokens(JSON.stringify(payloadFor(ids, checkpoint.stories))) + reserve(ids);
     const take: string[] = [];
-    if (ck.fits) {
-      while (queue.length && take.length < (cfg.maxArticlesPerBatch ?? Infinity)) {
+    if (checkpoint.fits) {
+      while (queue.length && take.length < (groupingConfig.maxArticlesPerBatch ?? Infinity)) {
         const candidate = [...take, queue[0]];
         if (
-          totalFor(candidate) > cfg.batchTokens ||
-          (!cfg.outputTokensPerArticle &&
-            OUT_BASE + OUT_PER_ARTICLE * candidate.length > cfg.maxOutputTokens / 2)
+          totalFor(candidate) > groupingConfig.batchTokens ||
+          (!groupingConfig.outputTokensPerArticle &&
+            OUT_BASE + OUT_PER_ARTICLE * candidate.length > groupingConfig.maxOutputTokens / 2)
         )
           break;
         take.push(queue.shift()!);
       }
     }
     if (!take.length) {
-      ck.fits = false;
+      checkpoint.fits = false;
       take.push(...queue.splice(0));
     }
-    const payload = () => payloadFor(take, ck.stories);
-    const rec: BatchRecord = {
+    const payload = () => payloadFor(take, checkpoint.stories);
+    const batchRecord: BatchRecord = {
       index: batches.length,
       article_ids: take,
-      est_tokens: ck.fits ? totalFor(take) : totalFor(one),
+      est_tokens: checkpoint.fits ? totalFor(take) : totalFor(one),
       est_output_reserve: reserve(take),
-      checkpoint_level: ck.level,
-      checkpoint_story_ids: ck.stories.map((s) => s.id),
+      checkpoint_level: checkpoint.level,
+      checkpoint_story_ids: checkpoint.stories.map((story) => story.id),
       status: 'ok',
     };
-    batches.push(rec);
-    if (!ck.fits) {
-      rec.status = 'unresolved';
-      rec.error =
+    batches.push(batchRecord);
+    if (!checkpoint.fits) {
+      batchRecord.status = 'unresolved';
+      batchRecord.error =
         'checkpoint index cannot fit the token budget even at the shortest form; semantic grouping stopped, remaining articles left ungrouped';
       stopped = true;
       markUnvalidated(take);
       take.forEach(singleton);
       continue;
     }
-    if (stopped || calls >= cfg.maxCalls) {
-      rec.status = stopped ? 'unavailable' : 'skipped';
-      if (!stopped) rec.error = 'call cap reached';
+    if (stopped || calls >= groupingConfig.maxCalls) {
+      batchRecord.status = stopped ? 'unavailable' : 'skipped';
+      if (!stopped) batchRecord.error = 'call cap reached';
       markUnvalidated(take);
       take.forEach(singleton);
       continue;
     }
     const input = payload();
-    rec.input = input;
+    batchRecord.input = input;
     calls++;
     try {
       const { json, usage, diagnostics } = await llm!.generateJson({
@@ -418,132 +458,149 @@ export async function groupArticles(
         system: GROUPING_INSTRUCTIONS,
         input,
         schema: groupingSchema(
-          ck.stories.map((s) => s.id),
+          checkpoint.stories.map((story) => story.id),
           take,
         ),
         temperature: 0,
         maxOutputTokens: outputCeiling(take),
       });
-      rec.usage = usage;
-      rec.diagnostics = diagnostics;
+      batchRecord.usage = usage;
+      batchRecord.diagnostics = diagnostics;
       // Preserve bounded routing IDs only, never arbitrary generated prose, for contract diagnostics.
-      const rawRows = (json as { assignments?: unknown })?.assignments;
-      if (Array.isArray(rawRows))
-        rec.assignment_output = rawRows
+      const rawAssignments = (json as { assignments?: unknown })?.assignments;
+      if (Array.isArray(rawAssignments))
+        batchRecord.assignment_output = rawAssignments
           .slice(0, 100)
-          .map((r: any) =>
+          .map((assignment: any) =>
             Object.fromEntries(
               ['article_id', 'target']
-                .filter((k) => typeof r?.[k] === 'string')
-                .map((k) => [k, r[k].slice(0, 120)]),
+                .filter((fieldName) => typeof assignment?.[fieldName] === 'string')
+                .map((fieldName) => [fieldName, assignment[fieldName].slice(0, 120)]),
             ),
           );
-      const plan = validateAssignments(json, take, new Set(ck.stories.map((s) => s.id)));
+      const plan = validateAssignments(
+        json,
+        take,
+        new Set(checkpoint.stories.map((story) => story.id)),
+      );
       const created = new Map<string, StoryState>();
       for (const id of take) {
-        const a = plan.get(id)!;
-        if (a.story_id) stories.find((s) => s.id === a.story_id)!.members.push(id);
+        const assignment = plan.get(id)!;
+        if (assignment.story_id)
+          stories.find((story) => story.id === assignment.story_id)!.members.push(id);
         else {
-          let s = created.get(a.new_key!);
-          if (!s) {
-            const it = byId.get(id)!;
-            s = { id: 's' + nextStory++, title: it.title, brief: lead(it, 160), members: [] };
-            created.set(a.new_key!, s);
-            stories.push(s);
+          let newStory = created.get(assignment.new_key!);
+          if (!newStory) {
+            const item = articlesById.get(id)!;
+            newStory = {
+              id: 's' + nextStory++,
+              title: item.title,
+              brief: lead(item, 160),
+              members: [],
+            };
+            created.set(assignment.new_key!, newStory);
+            stories.push(newStory);
           }
-          s.members.push(id);
+          newStory.members.push(id);
         }
-        const story = stories.find((s) => s.members.includes(id))!;
-        updateDescriptor(story, byId.get(id)!);
+        const story = stories.find((candidate) => candidate.members.includes(id))!;
+        updateDescriptor(story, articlesById.get(id)!);
       }
-    } catch (e) {
-      if (e instanceof LlmOutputError) {
-        rec.diagnostics = e.diagnostics;
-        rec.usage = e.diagnostics?.usage;
+    } catch (error) {
+      if (error instanceof LlmOutputError) {
+        batchRecord.diagnostics = error.diagnostics;
+        batchRecord.usage = error.diagnostics?.usage;
       }
-      const msg = (e as Error).message.slice(0, 250);
-      rec.error = msg;
+      const message = (error as Error).message.slice(0, 250);
+      batchRecord.error = message;
       // Only provider/transport trouble stops the run. A bad answer for one batch (invalid, empty,
       // content-filtered, truncated) fails that batch closed and later batches still run. Nothing is
       // retried or rerouted here, so filtered content is never resent.
-      if (FATAL.test(msg) || !isBatchOutputFailure(e)) {
-        rec.status = 'unavailable';
+      if (FATAL.test(message) || !isBatchOutputFailure(error)) {
+        batchRecord.status = 'unavailable';
         stopped = true;
       } else {
-        rec.status = 'rejected';
-        rec.failure = outputFailureKind(e);
+        batchRecord.status = 'rejected';
+        batchRecord.failure = outputFailureKind(error);
       }
       markUnvalidated(take);
       take.forEach(singleton); // fail closed: nothing merged, nothing claimed as validated
     }
-    if (queue.length && cfg.delayMs && !stopped) await sleep(cfg.delayMs);
+    if (queue.length && groupingConfig.delayMs && !stopped) await sleep(groupingConfig.delayMs);
   }
 
   let reconcile: GroupingResult['reconcile'];
-  if (cfg.reconcile) {
+  if (groupingConfig.reconcile) {
     reconcile = { status: 'skipped', merges: [] };
-    const rBudget =
-      cfg.batchTokens -
+    const reconciliationBudget =
+      groupingConfig.batchTokens -
       estTokens(RECONCILE_INSTRUCTIONS) -
       estTokens(JSON.stringify(RECONCILE_SCHEMA)) -
       1540; // requested completion + wrapper reserve
-    const ck = compactCheckpoint(stories, rBudget);
-    if (!llm || stopped || calls >= cfg.maxCalls) reconcile.error = 'unavailable or call cap';
+    const reconciliationCheckpoint = compactCheckpoint(stories, reconciliationBudget);
+    if (!llm || stopped || calls >= groupingConfig.maxCalls)
+      reconcile.error = 'unavailable or call cap';
     else if (unvalidated.size)
       reconcile.error = 'grouping incomplete (unvalidated articles); not reconciled';
-    else if (!ck.fits) reconcile.error = 'story descriptors exceed token budget; not reconciled';
+    else if (!reconciliationCheckpoint.fits)
+      reconcile.error = 'story descriptors exceed token budget; not reconciled';
     else if (stories.length > 1) {
       calls++;
       try {
         const { json, usage, diagnostics } = await llm.generateJson({
           label: 'Reconciliation',
           system: RECONCILE_INSTRUCTIONS,
-          input: { stories: ck.stories },
+          input: { stories: reconciliationCheckpoint.stories },
           schema: RECONCILE_SCHEMA,
           temperature: 0,
           maxOutputTokens: 1500,
         });
         reconcile.usage = usage;
         reconcile.diagnostics = diagnostics;
-        const merges = validateMerges(json, new Set(stories.map((s) => s.id)));
-        for (const m of merges) {
-          const keep = stories.find((s) => s.id === m.keep)!;
-          for (const aid of m.absorb) {
-            const i = stories.findIndex((s) => s.id === aid);
-            keep.members.push(...stories[i].members);
-            stories.splice(i, 1);
+        const merges = validateMerges(json, new Set(stories.map((story) => story.id)));
+        for (const merge of merges) {
+          const keptStory = stories.find((story) => story.id === merge.keep)!;
+          for (const absorbedStoryId of merge.absorb) {
+            const absorbedStoryIndex = stories.findIndex((story) => story.id === absorbedStoryId);
+            keptStory.members.push(...stories[absorbedStoryIndex].members);
+            stories.splice(absorbedStoryIndex, 1);
           }
         }
         reconcile = { status: 'ok', merges, usage, diagnostics };
-      } catch (e) {
+      } catch (error) {
         reconcile = {
           usage: reconcile?.usage,
           diagnostics: reconcile?.diagnostics,
-          ...(e instanceof LlmOutputError
-            ? { diagnostics: e.diagnostics, usage: e.diagnostics?.usage }
+          ...(error instanceof LlmOutputError
+            ? { diagnostics: error.diagnostics, usage: error.diagnostics?.usage }
             : {}),
-          status: /HTTP/.test((e as Error).message) ? 'unavailable' : 'rejected',
+          status: /HTTP/.test((error as Error).message) ? 'unavailable' : 'rejected',
           merges: [],
-          error: (e as Error).message.slice(0, 250),
+          error: (error as Error).message.slice(0, 250),
         };
       }
     }
   }
 
-  const groups: Group[] = stories.map((s) => {
-    const members = [...s.members].sort(
-      (a, b) =>
-        Date.parse(byId.get(a)!.published) - Date.parse(byId.get(b)!.published) || (a < b ? -1 : 1),
+  const groups: Group[] = stories.map((story) => {
+    const members = [...story.members].sort(
+      (firstArticleId, secondArticleId) =>
+        Date.parse(articlesById.get(firstArticleId)!.published) -
+          Date.parse(articlesById.get(secondArticleId)!.published) ||
+        (firstArticleId < secondArticleId ? -1 : 1),
     );
     return {
       id: 'e_' + createHash('sha256').update(members[0]).digest('hex').slice(0, 10),
       articleIds: members,
-      items: resolveArticles(members, byId),
-      grouping: members.some((m) => unvalidated.has(m)) ? 'unvalidated' : 'schema_assigned',
+      items: resolveArticles(members, articlesById),
+      grouping: members.some((articleId) => unvalidated.has(articleId))
+        ? 'unvalidated'
+        : 'schema_assigned',
     } as Group;
   });
   const complete =
-    unvalidated.size === 0 && (!cfg.reconcile || stories.length <= 1 || reconcile?.status === 'ok');
+    unvalidated.size === 0 &&
+    (!groupingConfig.reconcile || stories.length <= 1 || reconcile?.status === 'ok');
   return { groups, batches, calls, reconcile, complete, unvalidated_articles: unvalidated.size };
 }
 
@@ -554,24 +611,25 @@ export function validateAssignments(
 ): Map<string, { story_id?: string; new_key?: string }> {
   const rows = (value as { assignments?: unknown })?.assignments;
   if (!Array.isArray(rows)) throw new Error('Invalid grouping: no assignments');
-  const out = new Map<string, { story_id?: string; new_key?: string }>();
+  const assignments = new Map<string, { story_id?: string; new_key?: string }>();
   const sentSet = new Set(sent);
-  for (const r of rows as { article_id?: unknown; target?: unknown }[]) {
-    const id = r?.article_id;
-    if (typeof id !== 'string' || !sentSet.has(id))
+  for (const row of rows as { article_id?: unknown; target?: unknown }[]) {
+    const articleId = row?.article_id;
+    if (typeof articleId !== 'string' || !sentSet.has(articleId))
       throw new Error('Invalid grouping: unknown article id');
-    if (out.has(id)) throw new Error('Invalid grouping: duplicate article id');
-    if (Object.keys(r).some((k) => !['article_id', 'target'].includes(k)))
+    if (assignments.has(articleId)) throw new Error('Invalid grouping: duplicate article id');
+    if (Object.keys(row).some((fieldName) => !['article_id', 'target'].includes(fieldName)))
       throw new Error('Invalid grouping: unexpected assignment field');
-    const target = r.target;
+    const target = row.target;
     if (typeof target !== 'string' || !target) throw new Error('Invalid grouping: missing target');
-    if (knownStories.has(target)) out.set(id, { story_id: target });
+    if (knownStories.has(target)) assignments.set(articleId, { story_id: target });
     else if (/^new:[1-9][0-9]*$/.test(target) && Number(target.slice(4)) <= sent.length)
-      out.set(id, { new_key: target });
+      assignments.set(articleId, { new_key: target });
     else throw new Error('Invalid grouping: unknown target ' + target.slice(0, 80));
   }
-  if (out.size !== sent.length) throw new Error('Invalid grouping: not every article assigned');
-  return out;
+  if (assignments.size !== sent.length)
+    throw new Error('Invalid grouping: not every article assigned');
+  return assignments;
 }
 
 export function validateMerges(
@@ -581,15 +639,15 @@ export function validateMerges(
   const rows = (value as { merges?: unknown })?.merges;
   if (!Array.isArray(rows)) throw new Error('Invalid grouping: no merges');
   const used = new Set<string>();
-  for (const m of rows as { keep?: unknown; absorb?: unknown }[]) {
+  for (const merge of rows as { keep?: unknown; absorb?: unknown }[]) {
     if (
-      typeof m?.keep !== 'string' ||
-      !Array.isArray(m.absorb) ||
-      !m.absorb.length ||
-      m.absorb.some((a) => typeof a !== 'string')
+      typeof merge?.keep !== 'string' ||
+      !Array.isArray(merge.absorb) ||
+      !merge.absorb.length ||
+      merge.absorb.some((storyId) => typeof storyId !== 'string')
     )
       throw new Error('Invalid grouping: bad merge row');
-    for (const id of [m.keep, ...(m.absorb as string[])]) {
+    for (const id of [merge.keep, ...(merge.absorb as string[])]) {
       if (!known.has(id) || used.has(id))
         throw new Error('Invalid grouping: merge id unknown or reused');
       used.add(id);

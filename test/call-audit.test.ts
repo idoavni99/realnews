@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { auditedClient } from '../src/call-audit.ts';
-import { LlmOutputError } from '../src/llm.ts';
+import { auditedClient } from '../src/persistence/call-audit.ts';
+import { LlmOutputError } from '../src/integrations/llm.ts';
 const req = {
   label: 'Grouping',
   system: 'PRIVATE PROMPT',
@@ -58,19 +58,25 @@ test('journal preserves settled costs before normal pipeline completion, includi
     rmSync(dir, { recursive: true, force: true });
   }
 });
-test('in-flight cancellation retains unknown-cost started record without a fake zero', () => {
+test('in-flight cancellation retains unknown-cost started record without a fake zero', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'audit-'));
   const path = join(dir, 'calls.json');
+  let markProviderStarted!: () => void;
+  const providerStarted = new Promise<void>((resolve) => {
+    markProviderStarted = resolve;
+  });
   try {
     void auditedClient(
       {
         generateJson() {
+          markProviderStarted();
           return new Promise(() => {});
         },
       },
       path,
       [],
     ).generateJson(req);
+    await providerStarted;
     const rows = JSON.parse(readFileSync(path, 'utf8')).calls;
     assert.equal(rows.length, 1);
     assert.equal(rows[0].status, 'started');
@@ -84,18 +90,18 @@ test('workflow retains cancellation journal and grouping checkpoint as private e
   assert.match(workflow, /Private review evidence\s+if: always\(\)/);
   assert.match(workflow, /\.review\/calls\.json/);
   assert.match(workflow, /\.review\/grouping\.json/);
-  const pipeline = readFileSync(new URL('../src/pipeline.ts', import.meta.url), 'utf8');
+  const pipeline = readFileSync(new URL('../src/application/pipeline.ts', import.meta.url), 'utf8');
   assert.ok(
-    pipeline.indexOf("writeFileSync(join(reviewDir, 'grouping.json')") <
+    pipeline.indexOf("writeFile(join(reviewDir, 'grouping.json')") <
       pipeline.indexOf('const clusters ='),
   );
 });
 
 test('pipeline initializes private review directory before journal client', () => {
-  const pipeline = readFileSync(new URL('../src/pipeline.ts', import.meta.url), 'utf8').replace(
-    /\s+/g,
-    ' ',
-  );
+  const pipeline = readFileSync(
+    new URL('../src/application/pipeline.ts', import.meta.url),
+    'utf8',
+  ).replace(/\s+/g, ' ');
   assert.ok(
     pipeline.indexOf('const reviewDir =') <
       pipeline.indexOf('const llm = provider ? generationFallback'),

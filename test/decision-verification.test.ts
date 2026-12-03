@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decisionVerifier } from '../src/decision-verification.ts';
-import { summaryCache, summarizeStories, summaryFingerprint } from '../src/summary-runner.ts';
-import { attachSummaryMembership } from '../src/synthesis.ts';
-import type { DecisionClient } from '../src/decisions.ts';
-import type { FeedItem } from '../src/rss.ts';
+import { decisionVerifier } from '../src/domain/decision-verification.ts';
+import {
+  summaryCache,
+  summarizeStories,
+  summaryFingerprint,
+} from '../src/application/summary-runner.ts';
+import { attachSummaryMembership } from '../src/domain/synthesis.ts';
+import type { DecisionClient } from '../src/domain/decisions.ts';
+import type { FeedItem } from '../src/domain/rss.ts';
 
 const items: FeedItem[] = [
   {
@@ -110,7 +114,7 @@ test('runner keeps synthesis generative but never calls old LLM verification, an
   const dir = mkdtempSync(join(tmpdir(), 'decision-summary-'));
   try {
     const cache = summaryCache(join(dir, 'cache.json'));
-    cache.save(summaryFingerprint(items), candidate.summary);
+    await cache.save(summaryFingerprint(items), candidate.summary);
     let synthesis = 0,
       verification = 0;
     const result = await summarizeStories([{ items }], {

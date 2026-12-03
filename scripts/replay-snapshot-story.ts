@@ -1,9 +1,9 @@
 /** Offline only: node scripts/replay-snapshot-story.ts articles.json grouping.json story_id responses.json result.json */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { snapshotStory } from '../src/article-snapshot.ts';
-import { evaluateSummary } from '../src/summary-evaluation.ts';
+import { snapshotStory } from '../src/domain/article-snapshot.ts';
+import { evaluateSummary } from '../src/domain/summary-evaluation.ts';
 const [articlesPath, groupsPath, storyId, responsesPath, outputPath] = process.argv.slice(2);
 if (!articlesPath || !groupsPath || !storyId || !responsesPath || !outputPath)
   throw new Error(
@@ -15,10 +15,10 @@ if (output === site.slice(0, -1) || output.startsWith(site))
   throw new Error('Evaluation cannot write published site files');
 if ([articlesPath, groupsPath, responsesPath].some((p) => resolve(p) === output))
   throw new Error('Do not overwrite replay inputs');
-const snapshot = JSON.parse(readFileSync(articlesPath, 'utf8'));
-const groups = JSON.parse(readFileSync(groupsPath, 'utf8'));
+const snapshot = JSON.parse(await readFile(articlesPath, 'utf8'));
+const groups = JSON.parse(await readFile(groupsPath, 'utf8'));
 const items = snapshotStory(snapshot, groups, storyId);
-const responses = JSON.parse(readFileSync(responsesPath, 'utf8'));
+const responses = JSON.parse(await readFile(responsesPath, 'utf8'));
 if (!Array.isArray(responses)) throw new Error('Invalid replay responses');
 let index = 0;
 const result = await evaluateSummary(items, {
@@ -27,7 +27,7 @@ const result = await evaluateSummary(items, {
     return responses[index++];
   },
 });
-writeFileSync(
+await writeFile(
   output,
   JSON.stringify(
     {

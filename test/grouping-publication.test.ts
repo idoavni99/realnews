@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { publishableGroups } from '../src/grouping-publication.ts';
-import { articleId } from '../src/article-registry.ts';
+import { publishableGroups } from '../src/domain/grouping-publication.ts';
+import { articleId } from '../src/domain/article-registry.ts';
 import { publicationGate } from '../scripts/publication-gate.ts';
-import type { FeedItem } from '../src/rss.ts';
-import type { GroupingResult } from '../src/grouping.ts';
+import type { FeedItem } from '../src/domain/rss.ts';
+import type { GroupingResult } from '../src/domain/grouping.ts';
 const items = ['a', 'b', 'c', 'd'].map((id) => ({
   url: 'https://example.com/' + id,
   source: id,

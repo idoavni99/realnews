@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachSummaryMembership, synthesizeStory, SYNTHESIS_SCHEMA } from '../src/synthesis.ts';
-import { verifyCandidates } from '../src/verification.ts';
+import {
+  attachSummaryMembership,
+  synthesizeStory,
+  SYNTHESIS_SCHEMA,
+} from '../src/domain/synthesis.ts';
+import { verifyCandidates } from '../src/domain/verification.ts';
 const items = [
   {
     source: 'a',

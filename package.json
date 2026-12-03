@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "run": "node src/pipeline.ts",
+    "run": "node src/application/pipeline.ts",
     "test": "node --test test/*.test.ts",
     "lint": "eslint .",
     "format": "prettier --write .",

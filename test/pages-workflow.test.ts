@@ -12,7 +12,7 @@ test('Pages publishes only static site with scoped deployment permissions and no
   assert.match(pages, /repository.visibility == 'public'/);
   assert.match(pages, /actions\/deploy-pages@v4/);
   assert.ok(!pages.includes('OPENROUTER'));
-  assert.ok(!pages.includes('src/pipeline.ts'));
+  assert.ok(!pages.includes('src/application/pipeline.ts'));
 });
 test('digest directly deploys after successful publication and keeps review artifacts private-only', () => {
   assert.match(daily, /deploy-pages:\n {4}needs: build/);

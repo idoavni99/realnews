@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { canonicalUrl } from './article-registry.ts';
-import type { FeedItem } from './rss.ts';
-import type { LlmClient } from './llm.ts';
-import { sleep } from './http.ts';
-import { groupOf, type Group } from './config.ts';
+import { canonicalUrl } from '../domain/article-registry.ts';
+import type { FeedItem } from '../domain/rss.ts';
+import type { LlmClient } from '../integrations/llm.ts';
+import { sleep } from '../integrations/http.ts';
+import { groupOf, type Group } from '../domain/config.ts';
 import {
   comparisonCandidate,
   comparisonToRaw,
@@ -16,8 +16,12 @@ import {
   validateSynthesis,
   type StoryComparison,
   type StorySynthesis,
-} from './synthesis.ts';
-import { verifyCandidates, type VerificationCandidate, type Verdict } from './verification.ts';
+} from '../domain/synthesis.ts';
+import {
+  verifyCandidates,
+  type VerificationCandidate,
+  type Verdict,
+} from '../domain/verification.ts';
 
 export interface SummaryResult {
   fingerprint: string;
@@ -35,7 +39,9 @@ export interface SummaryResult {
 }
 
 export function orderedEvidence(items: FeedItem[]): FeedItem[] {
-  return [...items].sort((a, b) => canonicalUrl(a.url).localeCompare(canonicalUrl(b.url)));
+  return [...items].sort((firstItem, secondItem) =>
+    canonicalUrl(firstItem.url).localeCompare(canonicalUrl(secondItem.url)),
+  );
 }
 
 export function summaryFingerprint(items: FeedItem[], verificationIdentity?: string): string {
@@ -45,7 +51,7 @@ export function summaryFingerprint(items: FeedItem[], verificationIdentity?: str
         version: 11,
         ...(verificationIdentity ? { verificationIdentity } : {}),
         comparison: qualifiesForComparison(items),
-        urls: items.map((a) => canonicalUrl(a.url)),
+        urls: items.map((item) => canonicalUrl(item.url)),
         evidence: synthesisInput(items),
       }),
     )
@@ -53,7 +59,7 @@ export function summaryFingerprint(items: FeedItem[], verificationIdentity?: str
 }
 
 export function hasSourceText(items: FeedItem[]): boolean {
-  return items.length > 0 && synthesisInput(items).every((a) => a.evidence.trim().length > 0);
+  return items.length > 0 && synthesisInput(items).every((item) => item.evidence.trim().length > 0);
 }
 
 /** A side earns a paid summary only when it merges several distinct sources; one source shows as published. */
@@ -63,9 +69,9 @@ export function summarizedSides(items: FeedItem[]): Group[] {
     center: new Set(),
     right: new Set(),
   };
-  for (const a of items) {
-    const group = groupOf(a.side);
-    if (group) sources[group].add(a.sourceName);
+  for (const item of items) {
+    const group = groupOf(item.side);
+    if (group) sources[group].add(item.sourceName);
   }
   return (['left', 'center', 'right'] as const).filter((side) => sources[side].size >= 2);
 }
@@ -88,15 +94,16 @@ const RETRYABLE_SUMMARY_ERRORS = new Set(['output_limit', 'generation_output']);
 
 export function summaryCache(path: string) {
   let entries: Record<string, { synthesis: StorySynthesis; comparison?: StoryComparison }> = {};
-  if (existsSync(path)) {
-    try {
-      const value = JSON.parse(readFileSync(path, 'utf8'));
+  const ready = readFile(path, 'utf8')
+    .then((text) => {
+      const value = JSON.parse(text);
       if (value && typeof value === 'object' && !Array.isArray(value)) entries = value;
-    } catch {
-      console.error('Ignoring invalid synthesis cache');
-    }
-  }
+    })
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') console.error('Ignoring invalid synthesis cache');
+    });
   return {
+    ready,
     get(
       key: string,
       items: FeedItem[],
@@ -118,12 +125,13 @@ export function summaryCache(path: string) {
         return undefined;
       }
     },
-    save(key: string, value: { synthesis: StorySynthesis; comparison?: StoryComparison }) {
+    async save(key: string, value: { synthesis: StorySynthesis; comparison?: StoryComparison }) {
+      await ready;
       entries[key] = value;
-      mkdirSync(dirname(path), { recursive: true });
+      await mkdir(dirname(path), { recursive: true });
       const temporary = path + '.tmp';
-      writeFileSync(temporary, JSON.stringify(entries), { mode: 0o600 });
-      renameSync(temporary, path);
+      await writeFile(temporary, JSON.stringify(entries), { mode: 0o600 });
+      await rename(temporary, path);
     },
   };
 }
@@ -140,6 +148,7 @@ export async function summarizeStories(
     pause?: () => Promise<void>;
   },
 ): Promise<SummaryResult[]> {
+  await options.cache.ready;
   const results = stories.map(({ items, heldBack }) => {
     const fingerprint = summaryFingerprint(items, options.verificationIdentity);
     const result: SummaryResult = { fingerprint, status: 'not_configured', attempts: [] };
@@ -161,24 +170,26 @@ export async function summarizeStories(
   let calls = 0,
     unavailable = false;
   for (let round = 1; round <= 3; round++) {
-    for (let i = 0; i < stories.length; i++) {
-      const result = results[i];
+    for (let storyIndex = 0; storyIndex < stories.length; storyIndex++) {
+      const result = results[storyIndex];
       if (result.status !== 'pending') continue;
-      const qualifying = qualifiesForComparison(stories[i].items);
+      const qualifies = qualifiesForComparison(stories[storyIndex].items);
       // Reserve the attempt's worst case: synthesis + summary verification (+ comparison verification).
-      if (!options.llm || unavailable || calls + (qualifying ? 3 : 2) > options.maxCalls) continue;
+      if (!options.llm || unavailable || calls + (qualifies ? 3 : 2) > options.maxCalls) continue;
       const attempt: SummaryResult['attempts'][number] = { round };
       result.attempts.push(attempt);
       let accepted: StorySynthesis | undefined;
       let acceptedComparison: StoryComparison | undefined;
       try {
         calls++;
-        const draft = await synthesizeStory(stories[i].items, options.llm, {
-          summarizeSides: summarizedSides(stories[i].items),
+        const draft = await synthesizeStory(stories[storyIndex].items, options.llm, {
+          summarizeSides: summarizedSides(stories[storyIndex].items),
         });
         attempt.draft = draft;
         if (draft.comparison_error) attempt.comparison_error = draft.comparison_error;
-        const asCandidate = draft.comparison ? comparisonCandidate(draft.comparison) : undefined;
+        const comparisonCandidateSummary = draft.comparison
+          ? comparisonCandidate(draft.comparison)
+          : undefined;
         const verify = options.verify
           ? options.verify
           : (items: FeedItem[], candidates: VerificationCandidate[]) =>
@@ -193,21 +204,21 @@ export async function summarizeStories(
         let summaryVerdicts: Verdict[] = [];
         if (hasSummaryProse) {
           calls++;
-          summaryVerdicts = await verify(stories[i].items, [
+          summaryVerdicts = await verify(stories[storyIndex].items, [
             { id: 'summary', summary: draft.synthesis },
           ]);
           attempt.verdicts = summaryVerdicts;
-          if (!summaryVerdicts.find((v) => v.id === 'summary')?.supported)
+          if (!summaryVerdicts.find((verdict) => verdict.id === 'summary')?.supported)
             throw new Error('Verification rejected summary');
         }
         accepted = draft.synthesis;
-        if (draft.comparison && asCandidate) {
+        if (draft.comparison && comparisonCandidateSummary) {
           calls++;
-          const comparisonVerdicts = await verify(stories[i].items, [
-            { id: 'comparison', summary: asCandidate, citation_kind: 'claim_level' },
+          const comparisonVerdicts = await verify(stories[storyIndex].items, [
+            { id: 'comparison', summary: comparisonCandidateSummary, citation_kind: 'claim_level' },
           ]);
           attempt.verdicts = [...summaryVerdicts, ...comparisonVerdicts];
-          if (!comparisonVerdicts.find((v) => v.id === 'comparison')?.supported) {
+          if (!comparisonVerdicts.find((verdict) => verdict.id === 'comparison')?.supported) {
             // A rejected comparison never takes down a verified summary; bullets are simply dropped.
             attempt.comparison_rejected = true;
           } else {
@@ -217,8 +228,8 @@ export async function summarizeStories(
           // no_difference: nothing to verify.
           acceptedComparison = draft.comparison;
         }
-      } catch (e) {
-        const message = (e as Error).message.slice(0, 250);
+      } catch (error) {
+        const message = (error as Error).message.slice(0, 250);
         attempt.error = message;
         if (/HTTP (402|429|503|403)/.test(message)) unavailable = true;
         // Deterministic failures (verification rejects, budget, HTTP errors) stop this story:
@@ -227,7 +238,7 @@ export async function summarizeStories(
           result.status = 'unavailable';
       }
       if (accepted) {
-        options.cache.save(result.fingerprint, {
+        await options.cache.save(result.fingerprint, {
           synthesis: accepted,
           comparison: acceptedComparison,
         });

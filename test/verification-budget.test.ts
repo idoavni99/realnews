@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verificationOutputTokenBudget, verifyCandidates } from '../src/verification.ts';
-import { attachSummaryMembership } from '../src/synthesis.ts';
+import { verificationOutputTokenBudget, verifyCandidates } from '../src/domain/verification.ts';
+import { attachSummaryMembership } from '../src/domain/synthesis.ts';
 import { readFileSync } from 'node:fs';
 test('verification budget is exactly 2000 per merged article, not candidate or distinct outlet', async () => {
   const corpus = JSON.parse(readFileSync('test/fixtures/verifier-quality-multistory.json', 'utf8'));

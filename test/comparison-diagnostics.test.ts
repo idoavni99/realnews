@@ -4,9 +4,9 @@ import {
   comparisonDetails,
   comparisonDiagnostics,
   summaryDiagnostics,
-} from '../src/comparison-diagnostics.ts';
-import type { SummaryResult } from '../src/summary-runner.ts';
-import type { FeedItem } from '../src/rss.ts';
+} from '../src/domain/comparison-diagnostics.ts';
+import type { SummaryResult } from '../src/application/summary-runner.ts';
+import type { FeedItem } from '../src/domain/rss.ts';
 
 const items = (sides: FeedItem['side'][]): FeedItem[] =>
   sides.map((side, i) => ({

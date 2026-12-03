@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { access, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** Past digests kept alongside the live one. The live data.json is never counted here. */
@@ -14,24 +14,24 @@ export interface EditionEntry {
 
 /** Filesystem- and URL-safe edition id from the digest timestamp, at second precision. */
 export function editionId(generatedAt: string): string {
-  const ms = Date.parse(generatedAt);
-  if (!Number.isFinite(ms)) throw new Error('Invalid edition timestamp: ' + generatedAt);
-  return new Date(ms)
+  const timestamp = Date.parse(generatedAt);
+  if (!Number.isFinite(timestamp)) throw new Error('Invalid edition timestamp: ' + generatedAt);
+  return new Date(timestamp)
     .toISOString()
     .replace(/\.\d{3}Z$/, 'Z')
     .replace(/:/g, '-');
 }
 
-export function readEditionIndex(siteDir: string): EditionEntry[] {
+export async function readEditionIndex(siteDir: string): Promise<EditionEntry[]> {
   try {
-    const value = JSON.parse(readFileSync(join(siteDir, HISTORY_DIR, INDEX_FILE), 'utf8'));
+    const value = JSON.parse(await readFile(join(siteDir, HISTORY_DIR, INDEX_FILE), 'utf8'));
     if (!value || !Array.isArray(value.editions)) return [];
     return value.editions.filter(
-      (e: EditionEntry) =>
-        e &&
-        typeof e.id === 'string' &&
-        typeof e.generated_at === 'string' &&
-        Number.isSafeInteger(e.stories),
+      (edition: EditionEntry) =>
+        edition &&
+        typeof edition.id === 'string' &&
+        typeof edition.generated_at === 'string' &&
+        Number.isSafeInteger(edition.stories),
     );
   } catch {
     return [];
@@ -43,11 +43,18 @@ export function readEditionIndex(siteDir: string): EditionEntry[] {
  * Keeps at most `max` past editions, newest first, and deletes older history files.
  * Returns the archived entry, or null when there is nothing valid to archive.
  */
-export function archiveCurrentEdition(root: string, max = MAX_PAST_EDITIONS): EditionEntry | null {
+export async function archiveCurrentEdition(
+  root: string,
+  max = MAX_PAST_EDITIONS,
+): Promise<EditionEntry | null> {
   const siteDir = join(root, 'site');
   const currentPath = join(siteDir, 'data.json');
-  if (!existsSync(currentPath)) return null;
-  const raw = readFileSync(currentPath, 'utf8');
+  try {
+    await access(currentPath);
+  } catch {
+    return null;
+  }
+  const raw = await readFile(currentPath, 'utf8');
   let data: { generated_at?: unknown; stories?: unknown };
   try {
     data = JSON.parse(raw);
@@ -62,23 +69,24 @@ export function archiveCurrentEdition(root: string, max = MAX_PAST_EDITIONS): Ed
     stories: Array.isArray(data.stories) ? data.stories.length : 0,
   };
   const historyDir = join(siteDir, HISTORY_DIR);
-  mkdirSync(historyDir, { recursive: true });
-  writeFileSync(join(historyDir, entry.id + '.json'), raw);
+  await mkdir(historyDir, { recursive: true });
+  await writeFile(join(historyDir, entry.id + '.json'), raw);
+  const existingEditionFiles = new Set(await readdir(historyDir));
   const kept = [
     entry,
-    ...readEditionIndex(siteDir).filter(
-      (e) => e.id !== entry.id && existsSync(join(historyDir, e.id + '.json')),
+    ...(await readEditionIndex(siteDir)).filter(
+      (edition) => edition.id !== entry.id && existingEditionFiles.has(edition.id + '.json'),
     ),
   ].slice(0, max);
-  for (const file of readdirSync(historyDir)) {
+  for (const file of existingEditionFiles) {
     if (
       file.endsWith('.json') &&
       file !== INDEX_FILE &&
-      !kept.some((e) => e.id + '.json' === file)
+      !kept.some((edition) => edition.id + '.json' === file)
     ) {
-      rmSync(join(historyDir, file));
+      await rm(join(historyDir, file));
     }
   }
-  writeFileSync(join(historyDir, INDEX_FILE), JSON.stringify({ editions: kept }, null, 1) + '\n');
+  await writeFile(join(historyDir, INDEX_FILE), JSON.stringify({ editions: kept }, null, 1) + '\n');
   return entry;
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { currentSlotStartMs, slotServed } from '../src/slot.ts';
+import { currentSlotStartMs, slotServed } from '../src/domain/slot.ts';
 const daily = readFileSync(new URL('../.github/workflows/daily.yml', import.meta.url), 'utf8');
 const iso = (ms: number) => new Date(ms).toISOString();
 // Israel is UTC+2 in November, UTC+3 in summer.

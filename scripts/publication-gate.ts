@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { groupOf } from '../src/config.ts';
+import { readFile, writeFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { groupOf } from '../src/domain/config.ts';
 
 function validSummary(story: any): boolean {
   const value = story.synthesis;
@@ -136,14 +137,14 @@ export function publicationGate(data: any, allowModelGrouping = false) {
   };
 }
 
-if (process.argv[1]?.endsWith('/publication-gate.ts')) {
+if (basename(process.argv[1] ?? '') === 'publication-gate.ts') {
   const path = 'site/data.json';
-  const data = JSON.parse(readFileSync(path, 'utf8'));
+  const data = JSON.parse(await readFile(path, 'utf8'));
   const publishable = publicationGate(data, true);
   const before = data.stories.filter((story: any) => !!story.comparison).length;
   const after = publishable.stories.filter((story: any) => !!story.comparison).length;
   console.error(
     `comparison publication gate: ${JSON.stringify({ before, after, stripped: before - after })}`,
   );
-  writeFileSync(path, JSON.stringify(publishable, null, 1));
+  await writeFile(path, JSON.stringify(publishable, null, 1));
 }

@@ -1,14 +1,14 @@
 /** One-call continuation of a saved local sample. No feed/synthesis/publication. */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { createOpenRouterClient, LlmOutputError } from '../src/llm.ts';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createOpenRouterClient, LlmOutputError } from '../src/integrations/llm.ts';
 import {
   articleId,
   validateAssignments,
   GROUPING_INSTRUCTIONS,
   groupingSchema,
-} from '../src/grouping.ts';
+} from '../src/domain/grouping.ts';
 const saved = JSON.parse(
-  readFileSync(process.env.SAMPLE_PREVIOUS || '/tmp/realnews-sample-second.json', 'utf8'),
+  await readFile(process.env.SAMPLE_PREVIOUS || '/tmp/realnews-sample-second.json', 'utf8'),
 );
 const accepted = saved.result.groups.filter((g: any) => g.grouping === 'schema_assigned');
 if (accepted.length !== 5 || accepted.some((g: any) => g.items.length !== 1))
@@ -85,7 +85,7 @@ try {
     diagnostics: e instanceof LlmOutputError ? e.diagnostics : undefined,
   };
 }
-writeFileSync('/tmp/realnews-sample-continuation.json', JSON.stringify(out, null, 2));
+await writeFile('/tmp/realnews-sample-continuation.json', JSON.stringify(out, null, 2));
 console.log(
   JSON.stringify(
     {

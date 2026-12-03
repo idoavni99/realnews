@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupWithDecisions } from '../src/decision-grouping.ts';
-import type { DecisionClient, DecisionRequest } from '../src/decisions.ts';
-import type { FeedItem } from '../src/rss.ts';
+import { groupWithDecisions } from '../src/domain/decision-grouping.ts';
+import type { DecisionClient, DecisionRequest } from '../src/domain/decisions.ts';
+import type { FeedItem } from '../src/domain/rss.ts';
 
 const item = (id: string): FeedItem => ({
   source: 'outlet',

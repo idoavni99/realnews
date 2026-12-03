@@ -1,5 +1,6 @@
 import type { FeedItem } from './rss.ts';
 import { normTokens } from './extract.ts';
+import { canonicalUrl } from './article-registry.ts';
 
 export interface Cluster {
   tokens: Set<string>;
@@ -22,36 +23,32 @@ export function eventKey(title: string): string {
 export function clusterItems(items: FeedItem[], threshold = 0.45): Cluster[] {
   const clusters: Cluster[] = [];
   const seenUrls = new Set<string>();
-  for (const it of items) {
-    const url = new URL(it.url);
-    url.hash = '';
-    for (const key of [...url.searchParams.keys()]) {
-      if (key.startsWith('utm_') || ['fbclid', 'gclid'].includes(key)) url.searchParams.delete(key);
-    }
-    if (seenUrls.has(url.href)) continue;
-    seenUrls.add(url.href);
-    const toks = normTokens(it.title + ' ' + it.summary.slice(0, 120));
-    let best: Cluster | null = null;
-    let bestSim = 0;
-    for (const c of clusters) {
+  for (const item of items) {
+    const normalizedUrl = canonicalUrl(item.url);
+    if (seenUrls.has(normalizedUrl)) continue;
+    seenUrls.add(normalizedUrl);
+    const itemTokens = normTokens(item.title + ' ' + item.summary.slice(0, 120));
+    let bestCluster: Cluster | null = null;
+    let bestSimilarity = 0;
+    for (const cluster of clusters) {
       // Conservative: distinct URLs from one outlet are separate events by default.
       // URL-level duplicates were already removed above.
-      if (c.items.some((a) => a.source === it.source)) continue;
+      if (cluster.items.some((clusterItem) => clusterItem.source === item.source)) continue;
       // Until a pre-synthesis semantic gate is independently evaluated, ambiguous
       // near-matches stay separate. Exact normalized headlines only.
-      if (eventKey(c.items[0].title) !== eventKey(it.title)) continue;
-      const inter = [...toks].filter((t) => c.tokens.has(t)).length;
-      const sim = inter / (Math.min(toks.size, c.tokens.size) || 1);
-      if (sim > bestSim) {
-        best = c;
-        bestSim = sim;
+      if (eventKey(cluster.items[0].title) !== eventKey(item.title)) continue;
+      const sharedTokenCount = [...itemTokens].filter((token) => cluster.tokens.has(token)).length;
+      const similarity = sharedTokenCount / (Math.min(itemTokens.size, cluster.tokens.size) || 1);
+      if (similarity > bestSimilarity) {
+        bestCluster = cluster;
+        bestSimilarity = similarity;
       }
     }
-    if (best && bestSim >= threshold) {
-      best.items.push(it);
+    if (bestCluster && bestSimilarity >= threshold) {
+      bestCluster.items.push(item);
       // Keep the first article as the anchor: union expansion can drift into a new event.
     } else {
-      clusters.push({ tokens: new Set(toks), items: [it] });
+      clusters.push({ tokens: new Set(itemTokens), items: [item] });
     }
   }
   return clusters;

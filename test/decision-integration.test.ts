@@ -4,9 +4,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { auditedClient, auditedDecisionClient } from '../src/call-audit.ts';
-import { LlmOutputError } from '../src/llm.ts';
-import { runPolicy } from '../src/run-policy.ts';
+import { auditedClient, auditedDecisionClient } from '../src/persistence/call-audit.ts';
+import { LlmOutputError } from '../src/integrations/llm.ts';
+import { runPolicy } from '../src/application/run-policy.ts';
 
 const decisionRequest = {
   label: 'Verification' as const,
@@ -70,7 +70,7 @@ test('pipeline imports and decision config reject unsupported auto before fetchi
     runPolicy({ REALNEWS_GROUPING: 'decisions', OPENROUTER_API_KEY: 'mock' }).grouping,
     true,
   );
-  const result = spawnSync(process.execPath, ['src/pipeline.ts'], {
+  const result = spawnSync(process.execPath, ['src/application/pipeline.ts'], {
     encoding: 'utf8',
     env: {
       ...process.env,
