@@ -82,6 +82,36 @@ test('three rounds only retry transient failures; successful stories never repea
   }
 });
 
+test('truncation escalates the retry budget 1x, 1.5x, 2x instead of repeating it', async () => {
+  const state = setup();
+  const budgets: number[] = [];
+  const llm: LlmClient = {
+    async generateJson(req) {
+      if (req.label === 'Synthesis') {
+        budgets.push(req.maxOutputTokens);
+        if (budgets.length < 3) throw new Error('Truncated Synthesis: output token limit');
+        return { json: draft };
+      }
+      return { json: { verdicts: [{ id: 'summary', supported: true, reasons: [] }] } };
+    },
+  };
+  try {
+    const result = await summarizeStories(pairStories.slice(0, 1), {
+      enabled: true,
+      llm,
+      maxCalls: 60,
+      cache: state.cache,
+      pause,
+    });
+    assert.equal(result[0].status, 'ready');
+    assert.equal(budgets.length, 3);
+    assert.equal(budgets[1], Math.round(budgets[0] * 1.5));
+    assert.equal(budgets[2], budgets[0] * 2);
+  } finally {
+    state.cleanup();
+  }
+});
+
 test('rejected verification is never re-billed: one paid attempt, then the story stops', async () => {
   const state = setup();
   let synthesis = 0;

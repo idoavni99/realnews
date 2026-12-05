@@ -169,6 +169,9 @@ export async function summarizeStories(
   });
   let calls = 0,
     unavailable = false;
+  // A truncated answer means the budget was too small for this story, so the next round
+  // asks for more (1.5x, then 2x) instead of repeating the identical failing request.
+  const budgetScales = stories.map(() => 1);
   for (let round = 1; round <= 3; round++) {
     for (let storyIndex = 0; storyIndex < stories.length; storyIndex++) {
       const result = results[storyIndex];
@@ -184,6 +187,7 @@ export async function summarizeStories(
         calls++;
         const draft = await synthesizeStory(stories[storyIndex].items, options.llm, {
           summarizeSides: summarizedSides(stories[storyIndex].items),
+          budgetScale: budgetScales[storyIndex],
         });
         attempt.draft = draft;
         if (draft.comparison_error) attempt.comparison_error = draft.comparison_error;
@@ -236,6 +240,8 @@ export async function summarizeStories(
         // re-billing the same prompt does not fix them. Only transient classes retry next round.
         if (!RETRYABLE_SUMMARY_ERRORS.has(summaryErrorClass(message)))
           result.status = 'unavailable';
+        else if (summaryErrorClass(message) === 'output_limit' && budgetScales[storyIndex] < 2)
+          budgetScales[storyIndex] = budgetScales[storyIndex] === 1 ? 1.5 : 2;
       }
       if (accepted) {
         await options.cache.save(result.fingerprint, {
