@@ -302,6 +302,19 @@ export function attachSummaryMembership(value: unknown, items: FeedItem[]): Stor
   return validateSynthesis(result, items);
 }
 
+/** Output budget scales with story size: larger syntheses need more Hebrew prose, and a flat
+ * 4000 repeatedly truncated 5-6 article both-sides stories mid-JSON (finish_reason 'length').
+ * Base covers the fixed contract overhead, the per-article increment covers longer multi-source
+ * summaries, and the ceiling keeps a pathological cluster from requesting unbounded output. */
+export function synthesisOutputTokenBudget(articleCount: number, withDifferences: boolean): number {
+  if (!Number.isSafeInteger(articleCount) || articleCount < 1)
+    throw new Error('Invalid synthesis article count');
+  const base = withDifferences ? 3500 : 2500;
+  const perArticle = withDifferences ? 400 : 300;
+  const ceiling = withDifferences ? 8000 : 6000;
+  return Math.min(base + perArticle * articleCount, ceiling);
+}
+
 export interface StorySynthesisResult {
   synthesis: StorySynthesis;
   comparison?: StoryComparison;
@@ -331,8 +344,9 @@ export async function synthesizeStory(
     input: synthesisInput(items),
     schema: withDifferences ? SYNTHESIS_WITH_DIFFERENCES_SCHEMA : SYNTHESIS_SCHEMA,
     temperature: 0.1,
-    // The extended contract (sides + differences) needs more headroom than the sides-only one.
-    maxOutputTokens: withDifferences ? 4000 : 3000,
+    // The extended contract (sides + differences) needs more headroom than the sides-only one,
+    // and both grow with the number of articles being summarized.
+    maxOutputTokens: synthesisOutputTokenBudget(items.length, withDifferences),
   });
   const value = json as Record<string, unknown>;
   const allowed = withDifferences ? ['sides', 'differences'] : ['sides'];
