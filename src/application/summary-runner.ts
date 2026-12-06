@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { canonicalUrl } from '../domain/article-registry.ts';
 import type { FeedItem } from '../domain/rss.ts';
-import type { LlmClient } from '../integrations/llm.ts';
+import { LlmOutputError, type LlmClient } from '../integrations/llm.ts';
 import { sleep } from '../integrations/http.ts';
 import { groupOf, type Group } from '../domain/config.ts';
 import {
@@ -33,6 +33,14 @@ export interface SummaryResult {
     error?: string;
     comparison_error?: string;
     comparison_rejected?: boolean;
+    /** Public per-attempt shape diagnostics: no content, only finish reason and sizes. */
+    diagnostics?: {
+      finish_reason?: string;
+      native_finish_reason?: string;
+      completion_tokens?: number;
+      content_chars?: number;
+      budget?: number;
+    };
   }[];
   synthesis?: StorySynthesis;
   comparison?: StoryComparison;
@@ -149,6 +157,37 @@ export async function summarizeStories(
   },
 ): Promise<SummaryResult[]> {
   await options.cache.ready;
+  // Instrument synthesis calls so each attempt can log public shape diagnostics
+  // (finish reason, token count, content length, budget) — never content.
+  let lastSynthesisDiagnostics: SummaryResult['attempts'][number]['diagnostics'];
+  const llm: LlmClient | undefined = options.llm
+    ? {
+        async generateJson(request) {
+          try {
+            const response = await options.llm!.generateJson(request);
+            if (request.label === 'Synthesis')
+              lastSynthesisDiagnostics = {
+                finish_reason: response.diagnostics?.finish_reason,
+                native_finish_reason: response.diagnostics?.native_finish_reason,
+                completion_tokens: response.usage?.completion_tokens,
+                content_chars: response.diagnostics?.content_chars,
+                budget: request.maxOutputTokens,
+              };
+            return response;
+          } catch (error) {
+            if (request.label === 'Synthesis' && error instanceof LlmOutputError)
+              lastSynthesisDiagnostics = {
+                finish_reason: error.diagnostics?.finish_reason,
+                native_finish_reason: error.diagnostics?.native_finish_reason,
+                completion_tokens: error.diagnostics?.usage?.completion_tokens,
+                content_chars: error.diagnostics?.content_chars,
+                budget: request.maxOutputTokens,
+              };
+            throw error;
+          }
+        },
+      }
+    : undefined;
   const results = stories.map(({ items, heldBack }) => {
     const fingerprint = summaryFingerprint(items, options.verificationIdentity);
     const result: SummaryResult = { fingerprint, status: 'not_configured', attempts: [] };
@@ -185,10 +224,11 @@ export async function summarizeStories(
       let acceptedComparison: StoryComparison | undefined;
       try {
         calls++;
-        const draft = await synthesizeStory(stories[storyIndex].items, options.llm, {
+        const draft = await synthesizeStory(stories[storyIndex].items, llm, {
           summarizeSides: summarizedSides(stories[storyIndex].items),
           budgetScale: budgetScales[storyIndex],
         });
+        attempt.diagnostics = lastSynthesisDiagnostics;
         attempt.draft = draft;
         if (draft.comparison_error) attempt.comparison_error = draft.comparison_error;
         const comparisonCandidateSummary = draft.comparison
@@ -197,7 +237,7 @@ export async function summarizeStories(
         const verify = options.verify
           ? options.verify
           : (items: FeedItem[], candidates: VerificationCandidate[]) =>
-              verifyCandidates(items, candidates, options.llm);
+              verifyCandidates(items, candidates, llm);
         // The summary is verified alone, in the same single-candidate shape as every
         // non-qualifying story; the comparison's extra question set is checked only
         // afterwards, so it can never change how the summary itself is judged.
@@ -235,6 +275,7 @@ export async function summarizeStories(
       } catch (error) {
         const message = (error as Error).message.slice(0, 250);
         attempt.error = message;
+        attempt.diagnostics = lastSynthesisDiagnostics;
         if (/HTTP (402|429|503|403)/.test(message)) unavailable = true;
         // Deterministic failures (verification rejects, budget, HTTP errors) stop this story:
         // re-billing the same prompt does not fix them. Only transient classes retry next round.

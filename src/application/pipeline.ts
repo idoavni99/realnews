@@ -46,7 +46,12 @@ import {
   type StoryComparison,
   type StorySynthesis,
 } from '../domain/synthesis.ts';
-import { orderedEvidence, summarizeStories, summaryCache } from './summary-runner.ts';
+import {
+  orderedEvidence,
+  summarizeStories,
+  summaryCache,
+  summaryErrorClass,
+} from './summary-runner.ts';
 import { archiveCurrentEdition } from '../persistence/editions.ts';
 import {
   comparisonDetails,
@@ -268,6 +273,19 @@ async function main() {
     },
   );
   console.error(`summary outcomes: ${JSON.stringify(summaryDiagnostics(summaries))}`);
+  for (const [index, result] of summaries.entries())
+    if (result.attempts.length)
+      console.error(
+        `summary attempts: ${JSON.stringify({
+          story_index: index,
+          status: result.status,
+          attempts: result.attempts.map((attempt) => ({
+            round: attempt.round,
+            class: summaryErrorClass(attempt.error),
+            ...(attempt.diagnostics ?? {}),
+          })),
+        })}`,
+      );
   console.error(
     `comparison outcomes: ${JSON.stringify(comparisonDiagnostics(clusters, summaries))}`,
   );
