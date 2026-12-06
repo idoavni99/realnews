@@ -30,6 +30,7 @@ export interface LlmDiagnostics {
   usage?: Record<string, unknown>;
   content_chars: number;
   http_status?: number;
+  http_error_reason?: string;
   retry_after?: string;
   cost_cap?: boolean;
 }
@@ -100,6 +101,21 @@ export function autoRouterOptionsFromEnv(
   return { costTier, allowedModels: allowedModels.length ? allowedModels : undefined };
 }
 
+/**
+ * Fixed-label classification of an HTTP error body for public diagnostics.
+ * The raw provider error text stays private; only these labels may be logged.
+ */
+const HTTP_ERROR_REASONS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/reasoning|thinking|budget/i, 'reasoning_budget'],
+  [/frequency_penalty|presence_penalty|penalty/i, 'sampling_parameter'],
+  [/response_format|json_schema|json schema|structured output/i, 'response_format'],
+  [/unsupported|not supported|unknown (parameter|field)|unrecognized/i, 'unsupported_parameter'],
+];
+export function httpErrorReason(errorBody: string): string {
+  for (const [pattern, label] of HTTP_ERROR_REASONS) if (pattern.test(errorBody)) return label;
+  return 'unclassified';
+}
+
 export function createOpenRouterClient(
   key: string,
   model = DEFAULT_MODEL,
@@ -127,14 +143,18 @@ export function createOpenRouterClient(
           ...(request.frequencyPenalty !== undefined
             ? { frequency_penalty: request.frequencyPenalty }
             : {}),
-          // Minimal reasoning effort plus a hard reasoning-token cap: hidden
-          // reasoning tokens count against max_tokens, and at default effort they
-          // repeatedly truncated synthesis. The cap reserves at least 75% of the
-          // output budget for the visible JSON, and scales with retry escalation
-          // because it derives from the per-attempt budget.
+          // Minimal reasoning effort everywhere: hidden reasoning tokens count
+          // against max_tokens, and at default effort they repeatedly truncated
+          // synthesis. A hard cap at a quarter of the budget applies only where
+          // it clears provider minimums (some providers reject reasoning budgets
+          // below 1024 tokens with HTTP 400); smaller budgets rely on minimal
+          // effort alone. The cap scales with retry escalation because it
+          // derives from the per-attempt budget.
           reasoning: {
             effort: 'minimal',
-            max_tokens: Math.max(1, Math.floor(request.maxOutputTokens / 4)),
+            ...(Math.floor(request.maxOutputTokens / 4) >= 1024
+              ? { max_tokens: Math.floor(request.maxOutputTokens / 4) }
+              : {}),
           },
           messages: [
             { role: 'system', content: request.system },
@@ -151,13 +171,16 @@ export function createOpenRouterClient(
         }),
         signal: AbortSignal.timeout(90000),
       });
-      if (!response.ok)
+      if (!response.ok) {
+        const errorBody = await response.text().catch(() => '');
         throw new LlmOutputError(`${request.label} HTTP ${response.status}`, {
           requested_model: model,
           content_chars: 0,
           http_status: response.status,
+          http_error_reason: httpErrorReason(errorBody),
           retry_after: response.headers.get('retry-after')?.slice(0, 120),
         });
+      }
       const responseBody = await response.json();
       const firstChoice = responseBody.choices?.[0];
       const text = firstChoice?.message?.content;
