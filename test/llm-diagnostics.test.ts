@@ -217,3 +217,25 @@ test('auto-router env parsing: unset stays off, values validate, models split cl
   );
   assert.throws(() => autoRouterOptionsFromEnv({ REALNEWS_AUTO_COST_TIER: 'cheap' }));
 });
+test('frequency penalty is sent only when requested, so structured short outputs stay exact', async () => {
+  const old = globalThis.fetch;
+  const bodies: any[] = [];
+  try {
+    globalThis.fetch = async (_u, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response(
+        JSON.stringify({
+          usage: { cost: 0 },
+          choices: [{ finish_reason: 'stop', message: { content: '{"assignments":[]}' } }],
+        }),
+      );
+    };
+    const client = createOpenRouterClient('not-real', 'openrouter/free');
+    await client.generateJson({ ...req, frequencyPenalty: 0.2 });
+    await client.generateJson(req);
+    assert.equal(bodies[0].frequency_penalty, 0.2);
+    assert.ok(!('frequency_penalty' in bodies[1]));
+  } finally {
+    globalThis.fetch = old;
+  }
+});
