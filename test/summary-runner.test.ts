@@ -112,6 +112,41 @@ test('truncation escalates the retry budget 1x, 1.5x, 2x instead of repeating it
   }
 });
 
+test('each attempt records public shape diagnostics from the synthesis call', async () => {
+  const state = setup();
+  const llm: LlmClient = {
+    async generateJson(req) {
+      if (req.label === 'Synthesis')
+        return {
+          json: draft,
+          diagnostics: { finish_reason: 'stop', content_chars: 42 },
+          usage: { completion_tokens: 17 },
+        } as any;
+      return { json: { verdicts: [{ id: 'summary', supported: true, reasons: [] }] } };
+    },
+  };
+  try {
+    const result = await summarizeStories(pairStories.slice(0, 1), {
+      enabled: true,
+      llm,
+      maxCalls: 60,
+      cache: state.cache,
+      pause,
+    });
+    assert.equal(result[0].status, 'ready');
+    assert.deepEqual(result[0].attempts[0].diagnostics, {
+      finish_reason: 'stop',
+      native_finish_reason: undefined,
+      completion_tokens: 17,
+      content_chars: 42,
+      budget: 2700,
+    });
+    assert.ok(!JSON.stringify(result[0].attempts[0].diagnostics).includes('טקסט'));
+  } finally {
+    state.cleanup();
+  }
+});
+
 test('rejected verification is never re-billed: one paid attempt, then the story stops', async () => {
   const state = setup();
   let synthesis = 0;
