@@ -73,5 +73,7 @@ test('synthesizeStory passes the adaptive budget to the model', async () => {
       scale === undefined ? undefined : { budgetScale: scale },
     );
     assert.equal(request.maxOutputTokens, expected);
+    assert.equal(request.frequencyPenalty, 0.2);
+    assert.match(request.system, /Never enumerate long lists/);
   }
 });
