@@ -122,9 +122,15 @@ export function createOpenRouterClient(
           ...(autoRouterPlugin ? { plugins: [autoRouterPlugin] } : {}),
           temperature: request.temperature,
           max_tokens: request.maxOutputTokens,
-          // Low reasoning effort everywhere: hidden reasoning tokens count against
-          // max_tokens, and at default effort they repeatedly truncated synthesis.
-          reasoning: { effort: 'low' },
+          // Minimal reasoning effort plus a hard reasoning-token cap: hidden
+          // reasoning tokens count against max_tokens, and at default effort they
+          // repeatedly truncated synthesis. The cap reserves at least 75% of the
+          // output budget for the visible JSON, and scales with retry escalation
+          // because it derives from the per-attempt budget.
+          reasoning: {
+            effort: 'minimal',
+            max_tokens: Math.max(1, Math.floor(request.maxOutputTokens / 4)),
+          },
           messages: [
             { role: 'system', content: request.system },
             { role: 'user', content: JSON.stringify(request.input) },

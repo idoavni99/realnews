@@ -15,7 +15,7 @@ test('structured-output route requires parameter support and retains safe model 
     globalThis.fetch = async (_u, init) => {
       const b = JSON.parse(String(init?.body));
       assert.equal(b.provider.require_parameters, true);
-      assert.deepEqual(b.reasoning, { effort: 'low' });
+      assert.deepEqual(b.reasoning, { effort: 'minimal', max_tokens: 50 });
       assert.equal(b.model, 'openrouter/free');
       assert.equal(b.response_format.json_schema.strict, true);
       return new Response(
@@ -35,13 +35,13 @@ test('structured-output route requires parameter support and retains safe model 
     globalThis.fetch = old;
   }
 });
-test('every stage requests low reasoning effort, so hidden tokens cannot eat the output cap', async () => {
+test('every stage requests minimal reasoning effort with a quarter-budget reasoning cap, so hidden tokens cannot eat the output cap', async () => {
   const old = globalThis.fetch;
   try {
     for (const label of ['Synthesis', 'Verification', 'Grouping', 'Reconciliation'] as const) {
       globalThis.fetch = async (_u, init) => {
         const b = JSON.parse(String(init?.body));
-        assert.deepEqual(b.reasoning, { effort: 'low' });
+        assert.deepEqual(b.reasoning, { effort: 'minimal', max_tokens: 50 });
         return new Response(
           JSON.stringify({
             model: 'selected/free',
@@ -51,6 +51,35 @@ test('every stage requests low reasoning effort, so hidden tokens cannot eat the
         );
       };
       await createOpenRouterClient('not-real', 'openrouter/free').generateJson({ ...req, label });
+    }
+  } finally {
+    globalThis.fetch = old;
+  }
+});
+test('the reasoning cap scales with the output budget and never drops below one token', async () => {
+  const old = globalThis.fetch;
+  try {
+    for (const [budget, expectedCap] of [
+      [2000, 500],
+      [3900, 975],
+      [3, 1],
+    ] as const) {
+      globalThis.fetch = async (_u, init) => {
+        const b = JSON.parse(String(init?.body));
+        assert.equal(b.max_tokens, budget);
+        assert.deepEqual(b.reasoning, { effort: 'minimal', max_tokens: expectedCap });
+        return new Response(
+          JSON.stringify({
+            model: 'selected/free',
+            usage: { cost: 0 },
+            choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+          }),
+        );
+      };
+      await createOpenRouterClient('not-real', 'openrouter/free').generateJson({
+        ...req,
+        maxOutputTokens: budget,
+      });
     }
   } finally {
     globalThis.fetch = old;
