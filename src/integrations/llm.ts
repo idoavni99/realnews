@@ -18,6 +18,8 @@ export interface LlmRequest {
   schema: unknown;
   temperature: number;
   maxOutputTokens: number;
+  /** Mild repetition penalty for long-form synthesis; omitted for structured short outputs. */
+  frequencyPenalty?: number;
 }
 export interface LlmDiagnostics {
   requested_model: string;
@@ -122,6 +124,9 @@ export function createOpenRouterClient(
           ...(autoRouterPlugin ? { plugins: [autoRouterPlugin] } : {}),
           temperature: request.temperature,
           max_tokens: request.maxOutputTokens,
+          ...(request.frequencyPenalty !== undefined
+            ? { frequency_penalty: request.frequencyPenalty }
+            : {}),
           // Low reasoning effort everywhere: hidden reasoning tokens count against
           // max_tokens, and at default effort they repeatedly truncated synthesis.
           reasoning: { effort: 'low' },
