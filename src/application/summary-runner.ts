@@ -39,6 +39,7 @@ export interface SummaryResult {
       native_finish_reason?: string;
       completion_tokens?: number;
       content_chars?: number;
+      http_error_reason?: string;
       budget?: number;
     };
   }[];
@@ -181,6 +182,7 @@ export async function summarizeStories(
                 native_finish_reason: error.diagnostics?.native_finish_reason,
                 completion_tokens: error.diagnostics?.usage?.completion_tokens,
                 content_chars: error.diagnostics?.content_chars,
+                http_error_reason: error.diagnostics?.http_error_reason,
                 budget: request.maxOutputTokens,
               };
             throw error;

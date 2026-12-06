@@ -15,7 +15,7 @@ test('structured-output route requires parameter support and retains safe model 
     globalThis.fetch = async (_u, init) => {
       const b = JSON.parse(String(init?.body));
       assert.equal(b.provider.require_parameters, true);
-      assert.deepEqual(b.reasoning, { effort: 'minimal', max_tokens: 50 });
+      assert.deepEqual(b.reasoning, { effort: 'minimal' });
       assert.equal(b.model, 'openrouter/free');
       assert.equal(b.response_format.json_schema.strict, true);
       return new Response(
@@ -35,13 +35,13 @@ test('structured-output route requires parameter support and retains safe model 
     globalThis.fetch = old;
   }
 });
-test('every stage requests minimal reasoning effort with a quarter-budget reasoning cap, so hidden tokens cannot eat the output cap', async () => {
+test('every stage requests minimal reasoning effort so hidden tokens cannot eat the output cap', async () => {
   const old = globalThis.fetch;
   try {
     for (const label of ['Synthesis', 'Verification', 'Grouping', 'Reconciliation'] as const) {
       globalThis.fetch = async (_u, init) => {
         const b = JSON.parse(String(init?.body));
-        assert.deepEqual(b.reasoning, { effort: 'minimal', max_tokens: 50 });
+        assert.deepEqual(b.reasoning, { effort: 'minimal' });
         return new Response(
           JSON.stringify({
             model: 'selected/free',
@@ -56,18 +56,20 @@ test('every stage requests minimal reasoning effort with a quarter-budget reason
     globalThis.fetch = old;
   }
 });
-test('the reasoning cap scales with the output budget and never drops below one token', async () => {
+test('the reasoning cap applies only at budgets whose quarter clears the 1024 provider minimum', async () => {
   const old = globalThis.fetch;
   try {
-    for (const [budget, expectedCap] of [
-      [2000, 500],
-      [3900, 975],
-      [3, 1],
+    for (const [budget, expected] of [
+      [7800, { effort: 'minimal', max_tokens: 1950 }],
+      [4096, { effort: 'minimal', max_tokens: 1024 }],
+      [4095, { effort: 'minimal' }],
+      [3900, { effort: 'minimal' }],
+      [3, { effort: 'minimal' }],
     ] as const) {
       globalThis.fetch = async (_u, init) => {
         const b = JSON.parse(String(init?.body));
         assert.equal(b.max_tokens, budget);
-        assert.deepEqual(b.reasoning, { effort: 'minimal', max_tokens: expectedCap });
+        assert.deepEqual(b.reasoning, expected);
         return new Response(
           JSON.stringify({
             model: 'selected/free',
@@ -80,6 +82,38 @@ test('the reasoning cap scales with the output budget and never drops below one 
         ...req,
         maxOutputTokens: budget,
       });
+    }
+  } finally {
+    globalThis.fetch = old;
+  }
+});
+test('HTTP failures classify the provider error into fixed public labels, never raw body text', async () => {
+  const old = globalThis.fetch;
+  try {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['thinking.budget_tokens: Input should be greater than or equal to 1024', 'reasoning_budget'],
+      ['frequency_penalty is not permitted with this configuration', 'sampling_parameter'],
+      ['response_format: strict json_schema unsupported here', 'response_format'],
+      ['unknown parameter in request', 'unsupported_parameter'],
+      ['something entirely different went wrong', 'unclassified'],
+    ];
+    for (const [body, expectedReason] of cases) {
+      globalThis.fetch = async () =>
+        new Response(body, { status: 400, headers: { 'retry-after': '5' } });
+      const failure = await createOpenRouterClient('not-real', 'openrouter/free')
+        .generateJson(req)
+        .then(
+          () => {
+            throw new Error('expected a rejection');
+          },
+          (error: unknown) => error,
+        );
+      assert.ok(failure instanceof LlmOutputError);
+      assert.equal(failure.diagnostics?.http_status, 400);
+      assert.equal(failure.diagnostics?.http_error_reason, expectedReason);
+      assert.equal(failure.diagnostics?.content_chars, 0);
+      assert.ok(!failure.message.includes(body));
+      assert.ok(!JSON.stringify(failure.diagnostics).includes(body));
     }
   } finally {
     globalThis.fetch = old;
