@@ -124,7 +124,7 @@ export function summaryCache(path: string) {
         let comparison: StoryComparison | undefined;
         if (entry.comparison) {
           try {
-            comparison = validateComparison(comparisonToRaw(entry.comparison), items);
+            comparison = validateComparison(comparisonToRaw(entry.comparison, items), items);
           } catch {
             comparison = undefined;
           }

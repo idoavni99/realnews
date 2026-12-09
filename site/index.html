@@ -95,8 +95,10 @@ footer.health .ok { color: #4a7d5d; } footer.health .bad { color: #b04a4a; }
 .diff li::before { content: ""; position: absolute; inset-inline-start: 0; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(to left, var(--right) 50%, var(--left) 50%); }
 .diff li b.r { color: var(--right-ink); }
 .diff li b.l { color: var(--left-ink); }
+.diff li b.c { color: var(--center-ink); }
 .diff .srcs { font-size: 12px; font-weight: 600; }
 .diff .srcs a { text-decoration: none; }
+.diff .srcs.center a { color: var(--center-ink); }
 .diff .srcs.right a { color: var(--right-ink); }
 .diff .srcs.left a { color: var(--left-ink); }
 .diff .none { font-size: 14px; color: var(--ink2); }
@@ -262,7 +264,7 @@ function sideSummariesHtml(s) {
   }).join('') + (s.caveats||[]).map(c=>`<p class="note">${esc(c)}</p>`).join('');
 }
 
-/* Difference bullets are written only for stories covered by both side groups; the pipeline owns qualification. */
+/* Difference bullets are written only for stories covered by two different side groups; the pipeline owns qualification. */
 function comparisonHtml(s) {
   if (!s.comparison) return '';
   const srcs = (ids, cls) => `<span class="srcs ${cls}">(${ids.map(id => s.articles[id]).filter(Boolean).map(a => `<a href="${a.url}" target="_blank" rel="noopener">${esc(a.source)}</a>`).join(' · ')})</span>`;
@@ -270,12 +272,14 @@ function comparisonHtml(s) {
   if (s.comparison.status !== 'ready' || !s.comparison.bullets.length) {
     body = `<p class="none">לא נמצאו הבדלים ברורים בסיקור בין שני הצדדים.</p>`;
   } else {
+    const LBL = { right: ['r', 'ימין'], center: ['c', 'מרכז'], left: ['l', 'שמאל'] };
+    const ORDER = ['right', 'center', 'left'];
     body = '<ul>' + s.comparison.bullets.map(b => {
-      if (b.right && b.left)
-        return `<li><b class="r">ימין</b>: ${esc(b.right.text)} <b class="l">שמאל</b>: ${esc(b.left.text)} ${srcs(b.right.article_ids, 'right')} ${srcs(b.left.article_ids, 'left')}</li>`;
-      if (b.right)
-        return `<li>${esc(b.right.text)} - הוזכר רק ב<b class="r">ימין</b> ${srcs(b.right.article_ids, 'right')}</li>`;
-      return `<li>${esc(b.left.text)} - הוזכר רק ב<b class="l">שמאל</b> ${srcs(b.left.article_ids, 'left')}</li>`;
+      const present = ORDER.filter(k => b[k]);
+      if (present.length === 2)
+        return `<li>${present.map(k => `<b class="${LBL[k][0]}">${LBL[k][1]}</b>: ${esc(b[k].text)}`).join(' ')} ${present.map(k => srcs(b[k].article_ids, k)).join(' ')}</li>`;
+      const k = present[0];
+      return `<li>${esc(b[k].text)} - הוזכר רק ב<b class="${LBL[k][0]}">${LBL[k][1]}</b> ${srcs(b[k].article_ids, k)}</li>`;
     }).join('') + '</ul>';
   }
   return `<h3 class="sec">מה שונה בסיקור</h3><div class="diff">${body}<p class="note">על בסיס הטקסט שנאסף בלבד. פרט שלא הוזכר אצל צד לא בהכרח לא פורסם בו.</p></div>`;
