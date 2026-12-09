@@ -95,6 +95,16 @@ export function summaryErrorClass(error?: string): string {
   if (http) return 'http_' + http[1];
   if (/Truncated/.test(error)) return 'output_limit';
   if (/Invalid JSON|Empty Synthesis/.test(error)) return 'generation_output';
+  // Fixed labels for the local validators and the verifier call, so a post-generation
+  // failure can be told apart in public logs without exposing text.
+  if (/Decision request exceeds/.test(error)) return 'verifier_request_too_large';
+  if (/Unsupported number in synthesis/.test(error)) return 'summary_unsupported_number';
+  if (/Invalid prose summary text/.test(error)) return 'summary_length';
+  if (/Absent side|side membership|synthesis citation|synthesis rows/.test(error))
+    return 'summary_attribution';
+  if (/Invalid prose summary shape|Unexpected synthesis field|Missing synthesis/.test(error))
+    return 'summary_shape';
+  if (/decision|verifier|verification candidates/i.test(error)) return 'verifier_error';
   return 'generation_or_verification_error';
 }
 

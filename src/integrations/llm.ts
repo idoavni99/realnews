@@ -143,19 +143,12 @@ export function createOpenRouterClient(
           ...(request.frequencyPenalty !== undefined
             ? { frequency_penalty: request.frequencyPenalty }
             : {}),
-          // Minimal reasoning effort everywhere: hidden reasoning tokens count
-          // against max_tokens, and at default effort they repeatedly truncated
-          // synthesis. A hard cap at a quarter of the budget applies only where
-          // it clears provider minimums (some providers reject reasoning budgets
-          // below 1024 tokens with HTTP 400); smaller budgets rely on minimal
-          // effort alone. The cap scales with retry escalation because it
-          // derives from the per-attempt budget.
-          reasoning: {
-            effort: 'minimal',
-            ...(Math.floor(request.maxOutputTokens / 4) >= 1024
-              ? { max_tokens: Math.floor(request.maxOutputTokens / 4) }
-              : {}),
-          },
+          // Minimal reasoning effort everywhere: hidden reasoning tokens count against
+          // max_tokens, and at default effort they repeatedly truncated synthesis. Send ONLY
+          // effort: OpenRouter accepts one of reasoning.effort or reasoning.max_tokens, not
+          // both, and the two together returned HTTP 400 on every attempt whose budget was
+          // large enough to add the cap (9 of 9 in the 12-07..12-09 runs, none below it).
+          reasoning: { effort: 'minimal' },
           messages: [
             { role: 'system', content: request.system },
             { role: 'user', content: JSON.stringify(request.input) },
