@@ -205,6 +205,15 @@ test('comparison section: bullets, one-side phrasing, explicit no-difference and
   c.run(`globalThis.s3={articles:s1.articles}`);
   assert.equal(c.run('comparisonHtml(s3)'), '');
 
+  // Center pairs render both labels, one-side bullets name the center.
+  c.run(
+    `globalThis.s5={articles:[{source:'מרכז א',side:'center',url:'https://c1.example.com'},{source:'ימין א',side:'right',url:'https://r1.example.com'}],comparison:{status:'ready',bullets:[{center:{text:'פרט מרכז',article_ids:[0]},right:{text:'פרט ימין',article_ids:[1]}},{center:{text:'רק במרכז',article_ids:[0]}}]}}`,
+  );
+  const mid = c.run('comparisonHtml(s5)');
+  assert.ok(mid.includes('<b class="c">מרכז</b>: פרט מרכז'));
+  assert.ok(mid.includes('<b class="r">ימין</b>: פרט ימין'));
+  assert.ok(mid.includes('רק במרכז - הוזכר רק ב<b class="c">מרכז</b>'));
+
   // Escaping: fragment text must not inject markup.
   c.run(
     `globalThis.s4={articles:s1.articles,comparison:{status:'ready',bullets:[{left:{text:'<img src=x>',article_ids:[2]}}]}}`,

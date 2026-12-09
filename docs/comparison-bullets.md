@@ -7,8 +7,11 @@ approved; no separate calls and no paid test runs.
 
 ## Contract
 
-- Qualification: at least one article in the left group (left / center_left) and one in the
-  right group (right / center_right). Only qualifying stories get the extended synthesis
+- Qualification (updated 2026-12-09): articles in two different side groups (left = left /
+  center_left, center, right = right / center_right). Left+right is compared when present
+  (including left+center+right); otherwise left+center or center+right. Bullet fields and
+  citations are named after the two compared groups.
+  Originally: at least one article in the left group and one in the right group. Only qualifying stories get the extended synthesis
   contract; every other story uses the unchanged sides-only schema and instructions, so
   non-qualifying stories pay nothing extra.
 - One paid call per story as before. The response adds a `differences` array (at most 3

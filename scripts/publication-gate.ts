@@ -52,10 +52,14 @@ function validComparison(story: any): boolean {
   if (!Array.isArray(c.bullets) || c.bullets.length > 3) return false;
   if ((c.status === 'ready') !== c.bullets.length > 0) return false;
   for (const b of c.bullets) {
-    if (!b || typeof b !== 'object' || Object.keys(b).some((k) => !['right', 'left'].includes(k)))
+    if (
+      !b ||
+      typeof b !== 'object' ||
+      Object.keys(b).some((k) => !['right', 'center', 'left'].includes(k))
+    )
       return false;
     let any = false;
-    for (const side of ['right', 'left']) {
+    for (const side of ['right', 'center', 'left']) {
       const s = b[side];
       if (s === undefined) continue;
       any = true;

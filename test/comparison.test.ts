@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   comparisonCandidate,
+  comparisonPair,
+  comparisonToRaw,
   qualifiesForComparison,
   synthesisOutputTokenBudget,
   synthesizeStory,
@@ -49,9 +51,52 @@ test('qualification requires at least one article in each side group', () => {
     qualifiesForComparison([item('r1', 'center_right'), item('l1', 'center_left')]),
     true,
   );
-  assert.equal(qualifiesForComparison([item('r1', 'right'), item('c1', 'center')]), false);
-  assert.equal(qualifiesForComparison([item('l1', 'left'), item('c1', 'center')]), false);
+  assert.equal(qualifiesForComparison([item('r1', 'right'), item('c1', 'center')]), true);
+  assert.equal(qualifiesForComparison([item('l1', 'left'), item('c1', 'center')]), true);
+  assert.equal(qualifiesForComparison([item('r1', 'center_right'), item('c1', 'center')]), true);
+  assert.equal(qualifiesForComparison([item('l1', 'center_left'), item('c1', 'center')]), true);
   assert.equal(qualifiesForComparison([item('c1', 'center')]), false);
+  assert.equal(qualifiesForComparison([item('c1', 'center'), item('c2', 'center')]), false);
+  // Same group under different labels is not two distinct sides.
+  assert.equal(qualifiesForComparison([item('l1', 'left'), item('l2', 'center_left')]), false);
+});
+
+test('comparison pair: left+right wins when all three exist, else the two present groups', () => {
+  assert.deepEqual(
+    comparisonPair([item('l1', 'left'), item('c1', 'center'), item('r1', 'right')]),
+    ['left', 'right'],
+  );
+  assert.deepEqual(comparisonPair([item('l1', 'left'), item('c1', 'center')]), ['left', 'center']);
+  assert.deepEqual(comparisonPair([item('c1', 'center'), item('r1', 'right')]), [
+    'center',
+    'right',
+  ]);
+});
+
+test('center pairs: validation uses the pair fields and rejects the third group', () => {
+  const items = [item('c1', 'center'), item('r1', 'right')];
+  const ok = validateComparison(
+    [{ center: 'פרט א', right: 'פרט ב', center_article_ids: [0], right_article_ids: [1] }],
+    items,
+  );
+  assert.equal(ok.status, 'ready');
+  assert.deepEqual(Object.keys(ok.bullets[0]).sort(), ['center', 'right']);
+  assert.throws(() =>
+    validateComparison(
+      [{ left: 'x', right: 'y', left_article_ids: [0], right_article_ids: [1] }],
+      items,
+    ),
+  );
+  assert.throws(() =>
+    validateComparison(
+      [{ center: 'a', right: 'b', center_article_ids: [1], right_article_ids: [1] }],
+      items,
+    ),
+  );
+  const raw = comparisonToRaw(ok, items);
+  assert.doesNotThrow(() => validateComparison(raw, items));
+  const candidate = comparisonCandidate(ok)!;
+  assert.doesNotThrow(() => validateSynthesis(candidate, items));
 });
 
 test('valid differences: paired bullet, one-side bullet, empty array means no_difference', () => {
