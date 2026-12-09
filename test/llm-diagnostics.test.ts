@@ -56,20 +56,14 @@ test('every stage requests minimal reasoning effort so hidden tokens cannot eat 
     globalThis.fetch = old;
   }
 });
-test('the reasoning cap applies only at budgets whose quarter clears the 1024 provider minimum', async () => {
+test('reasoning sends effort only, never together with max_tokens, at any budget', async () => {
   const old = globalThis.fetch;
   try {
-    for (const [budget, expected] of [
-      [7800, { effort: 'minimal', max_tokens: 1950 }],
-      [4096, { effort: 'minimal', max_tokens: 1024 }],
-      [4095, { effort: 'minimal' }],
-      [3900, { effort: 'minimal' }],
-      [3, { effort: 'minimal' }],
-    ] as const) {
+    for (const budget of [7800, 4096, 4095, 3900, 3]) {
       globalThis.fetch = async (_u, init) => {
         const b = JSON.parse(String(init?.body));
         assert.equal(b.max_tokens, budget);
-        assert.deepEqual(b.reasoning, expected);
+        assert.deepEqual(b.reasoning, { effort: 'minimal' });
         return new Response(
           JSON.stringify({
             model: 'selected/free',

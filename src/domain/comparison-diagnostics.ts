@@ -12,7 +12,7 @@ function comparisonErrorClass(error: string) {
 }
 
 /** Fixed check names from verdict reasons, never free-text reasons: unknown shapes collapse to 'unknown'. */
-function failedChecks(verdicts: unknown, id: string): string[] | undefined {
+export function failedChecks(verdicts: unknown, id: string): string[] | undefined {
   if (!Array.isArray(verdicts)) return undefined;
   const verdict = verdicts.find(
     (v) => v && typeof v === 'object' && (v as { id?: unknown }).id === id,

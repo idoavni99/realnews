@@ -55,6 +55,7 @@ import {
 import { archiveCurrentEdition } from '../persistence/editions.ts';
 import {
   comparisonDetails,
+  failedChecks,
   comparisonDiagnostics,
   summaryDiagnostics,
 } from '../domain/comparison-diagnostics.ts';
@@ -283,6 +284,9 @@ async function main() {
             round: attempt.round,
             class: summaryErrorClass(attempt.error),
             ...(attempt.diagnostics ?? {}),
+            ...(attempt.error === 'Verification rejected summary'
+              ? { failed_checks: failedChecks(attempt.verdicts, 'summary') }
+              : {}),
           })),
         })}`,
       );
