@@ -335,8 +335,7 @@ export function attachSummaryMembership(value: unknown, items: FeedItem[]): Stor
  * flat 4000 repeatedly truncated 5-6 article both-sides stories mid-JSON (finish_reason
  * 'length'). Base covers the contract overhead, the per-article increment covers longer
  * multi-source summaries, and the ceiling keeps a pathological cluster from requesting
- * unbounded output. Retries after a truncation pass scale 1.5 then 2, so an outlier answer
- * completes instead of failing three identical times; scale lifts the ceiling with it. */
+ * unbounded output. A retry can scale both the budget and its ceiling. */
 export function synthesisOutputTokenBudget(
   articleCount: number,
   withDifferences: boolean,

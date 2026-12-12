@@ -1,3 +1,7 @@
+import {
+  FAILURE_SKIP_AFTER_RUNS,
+  failureLedger,
+} from '../src/persistence/synthesis-failure-ledger.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -41,7 +45,7 @@ function setup() {
   };
 }
 
-test('three rounds only retry transient failures; successful stories never repeat', async () => {
+test('two rounds only retry transient failures; successful stories never repeat', async () => {
   const state = setup();
   const order: string[] = [];
   const attempts: Record<string, number> = {};
@@ -66,14 +70,14 @@ test('three rounds only retry transient failures; successful stories never repea
       cache: state.cache,
       pause,
     });
-    assert.deepEqual(order, ['a1', 'b1', 'c1', 'b1', 'c1', 'c1']);
+    assert.deepEqual(order, ['a1', 'b1', 'c1', 'b1', 'c1']);
     assert.deepEqual(
       result.map((r) => r.status),
       ['ready', 'ready', 'exhausted'],
     );
     assert.deepEqual(
       result.map((r) => r.attempts.length),
-      [1, 2, 3],
+      [1, 2, 2],
     );
     assert.equal(result[2].synthesis, undefined);
     assert.equal(Object.keys(JSON.parse(readFileSync(state.path, 'utf8'))).length, 2);
@@ -82,14 +86,14 @@ test('three rounds only retry transient failures; successful stories never repea
   }
 });
 
-test('truncation escalates the retry budget 1x, 1.5x, 2x instead of repeating it', async () => {
+test('truncation earns one retry at twice the budget instead of repeating it', async () => {
   const state = setup();
   const budgets: number[] = [];
   const llm: LlmClient = {
     async generateJson(req) {
       if (req.label === 'Synthesis') {
         budgets.push(req.maxOutputTokens);
-        if (budgets.length < 3) throw new Error('Truncated Synthesis: output token limit');
+        if (budgets.length < 2) throw new Error('Truncated Synthesis: output token limit');
         return { json: draft };
       }
       return { json: { verdicts: [{ id: 'summary', supported: true, reasons: [] }] } };
@@ -104,9 +108,8 @@ test('truncation escalates the retry budget 1x, 1.5x, 2x instead of repeating it
       pause,
     });
     assert.equal(result[0].status, 'ready');
-    assert.equal(budgets.length, 3);
-    assert.equal(budgets[1], Math.round(budgets[0] * 1.5));
-    assert.equal(budgets[2], budgets[0] * 2);
+    assert.equal(budgets.length, 2);
+    assert.equal(budgets[1], budgets[0] * 2);
   } finally {
     state.cleanup();
   }
@@ -473,6 +476,136 @@ test('unvalidated grouping never calls summary or reuses cached prose', async ()
     });
     assert.equal(result[0].status, 'grouping_unvalidated');
     assert.equal(result[0].synthesis, undefined);
+  } finally {
+    state.cleanup();
+  }
+});
+
+test('a story failing every paid attempt in consecutive runs is skipped without new paid calls', async () => {
+  const state = setup();
+  const failuresPath = join(state.path, '..', 'synthesis-failures.json');
+  let synthesisCalls = 0;
+  const failingLlm: LlmClient = {
+    async generateJson(req) {
+      if (req.label === 'Synthesis') {
+        synthesisCalls++;
+        throw new Error('Truncated Synthesis: output token limit');
+      }
+      return { json: { verdicts: [{ id: 'summary', supported: true, reasons: [] }] } };
+    },
+  };
+  try {
+    // Each failing run needs a fresh ledger object pointing at the same file,
+    // mirroring how every workflow run restores the cache from scratch.
+    for (let run = 1; run <= FAILURE_SKIP_AFTER_RUNS; run++) {
+      const result = await summarizeStories(pairStories.slice(0, 1), {
+        enabled: true,
+        llm: failingLlm,
+        maxCalls: 60,
+        cache: state.cache,
+        failures: failureLedger(failuresPath),
+        pause,
+      });
+      assert.equal(result[0].status, 'exhausted');
+      assert.equal(result[0].attempts.length, 2);
+    }
+    const callsBeforeSkipRun = synthesisCalls;
+    const skipped = await summarizeStories(pairStories.slice(0, 1), {
+      enabled: true,
+      llm: failingLlm,
+      maxCalls: 60,
+      cache: state.cache,
+      failures: failureLedger(failuresPath),
+      pause,
+    });
+    assert.equal(synthesisCalls, callsBeforeSkipRun);
+    assert.equal(skipped[0].status, 'unavailable');
+    assert.equal(skipped[0].attempts.length, 0);
+    assert.equal(skipped[0].repeated_failure_skip, true);
+  } finally {
+    state.cleanup();
+  }
+});
+
+test('cooldown expires after 72 hours; a fresh failure starts a new streak', async () => {
+  const state = setup();
+  const path = join(state.path, '..', 'synthesis-failures.json');
+  const story = pairStories.slice(0, 1);
+  const fingerprint = summaryFingerprint(story[0].items);
+  let now = Date.UTC(2026, 11, 12);
+  const llm: LlmClient = {
+    async generateJson() {
+      throw new Error('Truncated Synthesis: output token limit');
+    },
+  };
+  const run = (client = llm, maxCalls = 60) =>
+    summarizeStories(story, {
+      enabled: true,
+      llm: client,
+      maxCalls,
+      cache: state.cache,
+      pause,
+      failures: failureLedger(path, () => now),
+    });
+  try {
+    await run();
+    // A run without enough budget to attempt the story is not a strike.
+    await run(llm, 0);
+    await run();
+    now += 72 * 60 * 60 * 1000 - 1;
+    assert.equal((await run())[0].repeated_failure_skip, true);
+    now++;
+    assert.equal((await run())[0].status, 'exhausted');
+    const ledger = failureLedger(path, () => now);
+    await ledger.ready;
+    assert.equal(ledger.shouldSkip(fingerprint), false);
+    const persisted = JSON.parse(readFileSync(path, 'utf8'));
+    assert.equal(persisted[fingerprint].failures, 1);
+    assert.equal(
+      (
+        await run({
+          async generateJson(req) {
+            return req.label === 'Synthesis'
+              ? { json: draft }
+              : { json: { verdicts: [{ id: 'summary', supported: true, reasons: [] }] } };
+          },
+        })
+      )[0].status,
+      'ready',
+    );
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {});
+  } finally {
+    state.cleanup();
+  }
+});
+
+test('outages and unspent retries never count toward cross-run cooldown', async () => {
+  const state = setup();
+  const path = join(state.path, '..', 'synthesis-failures.json');
+  const story = pairStories.slice(0, 1);
+  try {
+    for (const [message, maxCalls] of [
+      ['Synthesis HTTP 429', 60],
+      ['Synthesis HTTP 429', 60],
+      ['Truncated Synthesis: output token limit', 2],
+      ['Truncated Synthesis: output token limit', 2],
+    ] as const) {
+      const result = await summarizeStories(story, {
+        enabled: true,
+        llm: {
+          async generateJson() {
+            throw new Error(message);
+          },
+        },
+        maxCalls,
+        cache: state.cache,
+        pause,
+        failures: failureLedger(path),
+      });
+      assert.equal(result[0].attempts.length, 1);
+      assert.equal(result[0].repeated_failure_skip, undefined);
+    }
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {});
   } finally {
     state.cleanup();
   }

@@ -132,11 +132,13 @@ export function summaryDiagnostics(results: SummaryResult[]) {
     not_configured: 0,
     unavailable: 0,
     exhausted: 0,
+    skipped_repeated_failure: 0,
   };
   const failure_classes: Record<string, number> = {};
   for (const result of results) {
     counts[result.status in counts ? result.status : 'unavailable']++;
     if (result.status === 'ready' && !result.attempts.length) counts.cache_hits++;
+    if (result.repeated_failure_skip) counts.skipped_repeated_failure++;
     for (const attempt of result.attempts) {
       if (!attempt.error) continue;
       const label = summaryErrorClass(attempt.error);
