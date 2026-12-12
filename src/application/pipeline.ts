@@ -1,3 +1,4 @@
+import { failureLedger } from '../persistence/synthesis-failure-ledger.ts';
 import {
   decisionFallback,
   requestBudget,
@@ -271,6 +272,7 @@ async function main() {
           }
         : {}),
       cache: summaryCache(join(ROOT, '.cache', 'synthesis.json')),
+      failures: failureLedger(join(ROOT, '.cache', 'synthesis-failures.json')),
     },
   );
   console.error(`summary outcomes: ${JSON.stringify(summaryDiagnostics(summaries))}`);
