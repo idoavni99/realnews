@@ -1,0 +1,901 @@
+{
+ "generated_at": "2026-12-19T07:06:26.984Z",
+ "window_hours": 12,
+ "window_as_of": "2026-12-19T07:01:03.715Z",
+ "monitored_sides": [
+  "center",
+  "center_left",
+  "center_right",
+  "left"
+ ],
+ "source_health": {
+  "hamakom": {
+   "ok": false,
+   "items": 0,
+   "side": "left",
+   "name": "המקום הכי חם בגיהנום",
+   "status": "no_recent_items"
+  },
+  "ynet": {
+   "ok": true,
+   "items": 8,
+   "side": "center_left",
+   "name": "Ynet",
+   "status": "ok"
+  },
+  "srugim": {
+   "ok": false,
+   "items": 0,
+   "side": "right",
+   "name": "סרוגים",
+   "status": "no_recent_items"
+  },
+  "shakuf": {
+   "ok": false,
+   "items": 0,
+   "side": "left",
+   "name": "שקוף",
+   "status": "no_recent_items"
+  },
+  "i24": {
+   "ok": false,
+   "items": 0,
+   "side": "right",
+   "name": "i24NEWS",
+   "status": "fetch_failed"
+  },
+  "mako": {
+   "ok": false,
+   "items": 0,
+   "side": "center_left",
+   "name": "Mako",
+   "status": "no_recent_items"
+  },
+  "haaretz": {
+   "ok": true,
+   "items": 2,
+   "side": "left",
+   "name": "הארץ",
+   "status": "ok"
+  },
+  "kikar_shabbat": {
+   "ok": false,
+   "items": 0,
+   "side": "right",
+   "name": "כיכר השבת",
+   "status": "no_recent_items"
+  },
+  "globes": {
+   "ok": true,
+   "items": 8,
+   "side": "center",
+   "name": "Globes",
+   "status": "ok"
+  },
+  "maariv": {
+   "ok": true,
+   "items": 8,
+   "side": "center_right",
+   "name": "Maariv",
+   "status": "ok"
+  },
+  "walla": {
+   "ok": true,
+   "items": 5,
+   "side": "center_right",
+   "name": "Walla",
+   "status": "ok"
+  }
+ },
+ "grouping": {
+  "mode": "model",
+  "complete": true,
+  "unvalidated_articles": 0,
+  "partial": false,
+  "input_articles": 31,
+  "published_articles": 31,
+  "omitted_articles": 0,
+  "omitted_groups": 0
+ },
+ "stories": [
+  {
+   "headline": "בעקבות התרעה חריגה ביו\"ש: תושבים בכמה יישובים הונחו שלא לצאת מתחומם",
+   "summary": "כוחות הביטחון ממשיכים לפעול בעקבות התרעה חריגה של שב\"כ על כוונה מיידית לבצע פיגוע במרחב היישובים בשומרון. ההתרעה התקבלה במהלך הלילה (שבת), ובעקבותיה הוקפצו יחידות מיוחדות מבתיהן כדי לתגבר את הסריקות, לאתר את המחבלים ולסכל את כוונתם לבצע פיגוע. בשלב זה, מתייחסים במערכת הביטחון להתראות שהתקבלו כאל מספר זירות נפרדות, ולא שוללים את האפשרות שמעורבת יותר מחוליית מחבלים אחת.",
+   "synthesis_status": "unavailable",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד.",
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1,
+    "left": 1,
+    "center_right": 3
+   },
+   "coverage_weighted": {
+    "left": 1,
+    "center": 2.5,
+    "right": 1.5,
+    "denominator": 5
+   },
+   "total": 5,
+   "articles": [
+    {
+     "article_id": "a_025a4a8f7ce7",
+     "source": "Globes",
+     "side": "center",
+     "title": "התרעה חריגה ביו\"ש: צה\"ל הודיע שרמת הכוננות הועלתה",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001568117#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "כוחות רבים הוקפצו לגזרות השונות, הפלסטינים דיווחו על סגר בכמה יישובים, על הצבת מחסומים צבאיים וחסימת צירי תנועה • תושבים ביו\"ש הונחו במהלך הלילה שלא לצאת מיישוביהם; צה\"ל: אין הנחיות מיוחדות לעורף • בין האזורים שבהם דיווחו הפלסטינים על פעילות צה\"ל: עוטף ירושלים, שכם, קלקיליה וסלפית • עדכונים שוטפים"
+    },
+    {
+     "article_id": "a_8d9f57eef17a",
+     "source": "הארץ",
+     "side": "left",
+     "title": "צה\"ל העלה את רמת הכוננות בגדה עקב התרעות על כוונה לפיגוע",
+     "url": "https://www.haaretz.co.il/news/politics/2026-12-19/ty-article/.premium/000001a2-8cac-deb3-adbe-cced14ed0000",
+     "extraction": "lead_only",
+     "summary": "תושבים בהתנחלויות הונחו להישאר בתחומיהן, והצבא הודיע כי אין שינוי בהנחיות לעורף. לפי דיווחים פלסטיניים, צה\"ל חסם את הכניסות ליישובים רבים ברחבי הגדה המערבית, פשוט על בתים ומבצע מעצרים"
+    },
+    {
+     "article_id": "a_27d4e54dbd70",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "בעקבות התרעה חריגה ביו\"ש: תושבים בכמה יישובים הונחו שלא לצאת מתחומם",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400147",
+     "extraction": "partial",
+     "summary": ""
+    },
+    {
+     "article_id": "a_5a3e410e0361",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "בפיקוד המרכז העלו הלילה את רמת הכוננות ותגברו כוחות בגזרה",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400162",
+     "extraction": "partial",
+     "summary": ""
+    },
+    {
+     "article_id": "a_b624a4c02af5",
+     "source": "Walla",
+     "side": "center_right",
+     "title": "צה״ל: ״פועלים לסיכול טרור ביו״ש, אין הנחיות לעורף״",
+     "url": "https://www.walla.co.il/news/military/383966688",
+     "extraction": "full",
+     "summary": "שב\"כ התריע על כוונה מיידית של חוליית מחבלים לבצע פיגוע. צה\"ל מציב חסמים במרחב השומרון, ציר חווארה נחסם לתנועה ובחלק מהיישובים הונחו התושבים להישאר בבתיהם"
+    }
+   ]
+  },
+  {
+   "headline": "ממשל טראמפ עוקף את הקונגרס ומקדם מכירת נשק לישראל בשווי של כ־7 מיליארד דולר",
+   "summary": "ממשל טראמפ עוקף את הקונגרס, שעובר לשליטת המפלגה הדמוקרטית בינואר, ופועל לאשר עסקת נשק גדולה עם ישראל בהיקף של כ-7 מיליארד דולר. כך דיווח הלילה (שבת) הניו יורק טיימס, על סמך מסמך שהעביר משרד החוץ האמריקני לקונגרס. על פי הדיווח, עיתוי הגשת הבקשה אינו מקרי והוא נועד להקשות על אלו שמתנגדים למהלך וייתכן שינסו לבלום אותו.",
+   "synthesis_status": "unavailable",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1,
+    "left": 1,
+    "center_right": 1,
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 1.5,
+    "center": 2,
+    "right": 0.5,
+    "denominator": 4
+   },
+   "total": 4,
+   "articles": [
+    {
+     "article_id": "a_a54ad4c4fb6a",
+     "source": "Globes",
+     "side": "center",
+     "title": "פצצות ומיירטים ב-7 מיליארד דולר: טראמפ מקדם עסקת נשק גדולה עם ישראל",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001568118#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "על פי דיווח בניו יורק טיימס טראמפ מקדם עסקת ענק במסגרתה תקבל ישראל פצצות חודרות בונקרים מיירטים ועוד בסכום כולל של 7 מיליארד דולר • המהלך מגיע ימים ספורים לפני פגישתם של טראמפ וראש הממשלה גדי איזנקוט, ובצל חילופי השליטה הצפויים בקונגרס האמריקאי"
+    },
+    {
+     "article_id": "a_30f1b491df27",
+     "source": "הארץ",
+     "side": "left",
+     "title": "ממשל טראמפ עוקף את הקונגרס ומקדם מכירת נשק לישראל בשווי של כ־7 מיליארד דולר",
+     "url": "https://www.haaretz.co.il/news/politics/2026-12-19/ty-article/.premium/000001a2-8c90-dbce-a3e2-fffc996e0000",
+     "extraction": "lead_only",
+     "summary": "בניסיון מהמחוקקים לבלום את המהלך, משרד החוץ הודיע לקונגרס על עסקאות הנשק המוצעות ימים ספורים לפני היציאה לפגרת החגים"
+    },
+    {
+     "article_id": "a_bf02934cc070",
+     "source": "Walla",
+     "side": "center_right",
+     "title": "טראמפ מקדם עסקת נשק לישראל ב-7 מיליארד דולר",
+     "url": "https://www.walla.co.il/news/world/383966692",
+     "extraction": "full",
+     "summary": "לפי המסמכים, ישראל תקבל 40 אלף פצצות במשקל של כ-900 ק\"ג כל אחת ו-20 אלף ראשי קרב חודרי בונקרים. ״התעלמות גורפת מהתפקיד הקריטי שיש לקונגרס״"
+    },
+    {
+     "article_id": "a_5c5048804df0",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "טראמפ מקדם עסקת נשק עם ישראל ב-7 מיליארד דולר, תוך עקיפת הקונגרס | דיווח",
+     "url": "https://www.ynet.co.il/news/article/sk93ffmbmg",
+     "extraction": "full",
+     "summary": "ארבעה ימים לפני הפגישה המתוכננת בין נשיא ארה\"ב לראש הממשלה איזנקוט, דיווח הניו יורק טיימס כי הממשל מקדם, תוך עקיפת הקונגרס שעומד לעבור לשליטת המפלגה הדמוקרטית, עסקאות למכירת נשק התקפי לישראל. בכירה דמוקרטית: \"לבטל את המהלך ומיד\""
+    }
+   ]
+  },
+  {
+   "headline": "גופת גבר נפלטה מהים סמוך לקיבוץ החותרים בכרמל ",
+   "summary": "גופת גבר נפלטה הבוקר (שבת) מהים סמוך לקיבוץ החותרים בכרמל. הדיווח על האירוע התקבל במוקד מד\"א כרמל בשעה 07:40 בבוקר. חובשים ופרמדיקים שהגיעו לזירה קבעו את מותו של הגבר. הנסיבות נמצאות בבדיקה. פראמדיק מד\"א חנן זוהר, סיפר: \"קיבלנו דיווח על גופה שנפלטה מהים. כשהגענו למקום הובילו אותנו אל הגופה שנפלטה, ביצענו בדיקות רפואיות ונאלצנו לקבוע מוות במקום\".",
+   "synthesis": {
+    "sides": {
+     "left": {
+      "summary": []
+     },
+     "center": {
+      "summary": []
+     },
+     "right": {
+      "summary": []
+     }
+    }
+   },
+   "synthesis_status": "ready",
+   "comparison": {
+    "status": "ready",
+    "bullets": [
+     {
+      "left": {
+       "text": "מציין שהדיווח התקבל במוקד מד\"א כרמל בשעה 07:40 בבוקר ושהנסיבות נמצאות בבדיקה.",
+       "article_ids": [
+        1
+       ]
+      }
+     },
+     {
+      "left": {
+       "text": "ממקם את האירוע סמוך לקיבוץ החותרים בכרמל ומתארך אותו לבוקר שבת.",
+       "article_ids": [
+        1
+       ]
+      },
+      "right": {
+       "text": "מציין גופה שנפלטה מהים סמוך לקיבוץ החותרים, בלי זמן או אזור כרמל.",
+       "article_ids": [
+        0
+       ]
+      }
+     }
+    ]
+   },
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1,
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 0.5,
+    "center": 1,
+    "right": 0.5,
+    "denominator": 2
+   },
+   "total": 2,
+   "articles": [
+    {
+     "article_id": "a_60aa9a093966",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "גופת גבר נפלטה מהים סמוך לקיבוץ החותרים",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400164",
+     "extraction": "partial",
+     "summary": ""
+    },
+    {
+     "article_id": "a_b127c2b82c4d",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "גופת גבר נפלטה מהים סמוך לקיבוץ החותרים בכרמל ",
+     "url": "https://www.ynet.co.il/news/article/bjqenj7w7l",
+     "extraction": "partial",
+     "summary": "חובשים ופרמדיקים שהגיעו לזירה קבעו את מותו. הנסיבות נמצאות בבדיקה"
+    }
+   ]
+  },
+  {
+   "headline": "דירת מחיר למשתכן בכרמי גת: הזוכים קנו במיליון שקל, מכרו במיליון וחצי",
+   "summary": "לאחר שעמדה על המדף כ-4 חודשים, דירת 3 חדרים בכרמי גת, בשטח של 80 מ\"ר עם מרפסת בשטח של 12 מ\"ר, נמכרה תמורת 1.53 מיליון שקל • \"בשנה האחרונה המחירים בעיר ירדו ב־5%־7% ובכרמי גת הם ירדו ב־5%־6%\" • ועוד עסקאות נדל\"ן מהשבוע האחרון",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 1,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_b72fa3dcbf5c",
+     "source": "Globes",
+     "side": "center",
+     "title": "דירת מחיר למשתכן בכרמי גת: הזוכים קנו במיליון שקל, מכרו במיליון וחצי",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001567571#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "לאחר שעמדה על המדף כ-4 חודשים, דירת 3 חדרים בכרמי גת, בשטח של 80 מ\"ר עם מרפסת בשטח של 12 מ\"ר, נמכרה תמורת 1.53 מיליון שקל • \"בשנה האחרונה המחירים בעיר ירדו ב־5%־7% ובכרמי גת הם ירדו ב־5%־6%\" • ועוד עסקאות נדל\"ן מהשבוע האחרון"
+    }
+   ]
+  },
+  {
+   "headline": "האיש שהאזין למופתי: הסוד שנשכח מדפי ההיסטוריה",
+   "summary": "בסתיו 1929, שבועות ספורים אחרי פרעות תרפ\"ט שבהם נרצחו 133 יהודים ברחבי הארץ, התיישב צעיר ירושלמי בן 23 מול קו טלפון שמספרו 660 ורשם בכתב יד כל מילה שעברה. קו הטלפון היה שייך למשרדי המועצה המוסלמית העליונה והוועד הפועל הערבי בירושלים, והשיחות שנקלטו היו של בכירי ההנהגה הערבית בארץ, ובראשם המופתי חאג' אמין אל־חוסייני.",
+   "synthesis_status": "single_source",
+   "caveats": [],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_4ddc0783aa51",
+     "source": "Walla",
+     "side": "center_right",
+     "title": "האיש שהאזין למופתי: הסוד שנשכח מדפי ההיסטוריה",
+     "url": "https://www.walla.co.il/news/israel/383966654",
+     "extraction": "full",
+     "summary": "הוא צותת למופתי, הסתנן להר הבית וניהל לבדו רשת סוכנים ענפה, אך נדחק הצידה בגיל 33 בלבד. כעת, כמעט 65 שנים לאחר מותו, ירושלים מנציחה ברחוב את אהרן חיים כהן, מניח היסודות של המודיעין הישראלי"
+    }
+   ]
+  },
+  {
+   "headline": "מועכים, נרגעים, מתרכזים? המדע מאחורי שיגעון הפידג'טים",
+   "summary": "הסקוושים לבדם מגלגלים כ־100 מיליון שקל בשנה בישראל, ומשפיענים וילדים הפכו אותם ללהיט • אבל האם הצעצועים האלו באמת מסייעים לוויסות חושי, להפחתת לחץ ולשיפור הקשב, או שהם בעיקר מסיחים את הדעת?",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 1,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_c6cfb9be40e3",
+     "source": "Globes",
+     "side": "center",
+     "title": "מועכים, נרגעים, מתרכזים? המדע מאחורי שיגעון הפידג'טים",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001568040#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "הסקוושים לבדם מגלגלים כ־100 מיליון שקל בשנה בישראל, ומשפיענים וילדים הפכו אותם ללהיט • אבל האם הצעצועים האלו באמת מסייעים לוויסות חושי, להפחתת לחץ ולשיפור הקשב, או שהם בעיקר מסיחים את הדעת?"
+    }
+   ]
+  },
+  {
+   "headline": "מפאניקה לאופטימיות: שלושת הימים ששינו את מצב הרוח בשווקים",
+   "summary": "לאחר שבועות של ירידות חדות וול סטריט רשמה שלושה ימי מסחר טובים במיוחד • האנליסטים תוהים האם מדובר בראלי סוף השנה המיוחל וגם ההיסטוריה מספקת למשקיעים סיבה לאופטימיות. מה יכול לקלקל את החגיגה?",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 1,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_f634f19eca27",
+     "source": "Globes",
+     "side": "center",
+     "title": "מפאניקה לאופטימיות: שלושת הימים ששינו את מצב הרוח בשווקים",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001568119#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "לאחר שבועות של ירידות חדות וול סטריט רשמה שלושה ימי מסחר טובים במיוחד • האנליסטים תוהים האם מדובר בראלי סוף השנה המיוחל וגם ההיסטוריה מספקת למשקיעים סיבה לאופטימיות. מה יכול לקלקל את החגיגה?"
+    }
+   ]
+  },
+  {
+   "headline": "מה יישבר קודם: הרחוב האיראני או משמרות המהפכה?",
+   "summary": "בסוף השבוע האחרון (12–13 בדצמבר) נאלצה הממשלה בטהראן להאריך את השבתת המשק ליום הרביעי ברציפות, לסגור משרדי ממשלה ובנקים, להשבית לימודים פרונטליים ואף לנתק את אספקת הגז לקניון הגדול במדינה בגין \"צריכת יתר\". במקביל, בעקבות מחאות הסטודנטים בקמפוסים, נאלץ שר המדע לחזור בו מכוונתו לפנות סטודנטים ממעונות האוניברסיטה בשל מחסור בחשמל ובגז להסקה.",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_d088ad13d6b4",
+     "source": "Walla",
+     "side": "center_right",
+     "title": "מה יישבר קודם: הרחוב האיראני או משמרות המהפכה?",
+     "url": "https://www.walla.co.il/news/opinions/383966684",
+     "extraction": "partial",
+     "summary": "העולם כבר למד לחיות ללא הנפט האיראני, אבל האם המשטר למד לחיות ללא העולם וללא הציבור? בין שיתוק אזרחי, קריסה תפקודית ואובדן האמון בהנהגה, המשטר בטהראן עדיין מחזיק בכוח הזרוע | תמונת מצב"
+    }
+   ]
+  },
+  {
+   "headline": "תקוות רבות, אולי מדי, תלויות על כתפי שרת החינוך",
+   "summary": "השבוע הושבעה שרת חינוך חדשה לישראל, ונראה שתקוות רבות מדי תלויות על כתפיה. כלת פרס ישראל והיזמית החברתית עדי אלטשולר מגיעה עם קבלות מרשימות של עשייה והכלה, אבל משרד החינוך הוא אחת המערכות המסורבלות, השמרניות והקשות לפיצוח בישראל. היא נכנסת למערכת מדממת: מחסור כרוני במורות ובמורים במקצועות הליבה, פערי עתק מעמיקים בין מרכז לפריפריה, פקידות שנחלשה בשנים האחרונות ותרבות ארגונית הזקוקה להבראה יסודית.",
+   "synthesis_status": "single_source",
+   "caveats": [],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 0.5,
+    "center": 0.5,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_dfc721081cd6",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "תקוות רבות, אולי מדי, תלויות על כתפי שרת החינוך",
+     "url": "https://www.ynet.co.il/news/article/yokra14993673",
+     "extraction": "full",
+     "summary": "למרות הרקורד המוכח והאנשים המנוסים שמינתה, ההסכמים הקואליציוניים עם יהדות התורה, סגן השר החרדי ומצבה הקשה של המערכת כמעט שאינם מותירים מרווח תמרון. אבל יש גם הזדמנויות אדירות לשינוי"
+    }
+   ]
+  },
+  {
+   "headline": "זמיר לא עובד אצלכם",
+   "summary": "אם אתם חיים בישראל של השבועות האחרונים, בטוח הגיעה אליכם השמועה שיש לנו רמטכ\"ל קפלניסט. ולא מדובר חלילה בקפלניסט מהסוג החדש, שהחל להפגין בקפלן לפני שישה ימים, הסוג שמעריץ את בנימין נתניהו. לא. לשיטתם של מעריצי נתניהו העיוורים, לשיטת חברי כנסת מהאופוזיציה, לשיטתם של ינון מגל וחבריו, אייל זמיר הוא אמנם המפקד העליון של צבא ההגנה לישראל, אבל לא טובת הצבא מעניינת אותו.",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 0.5,
+    "center": 0.5,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_66747dc099e5",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "זמיר לא עובד אצלכם",
+     "url": "https://www.ynet.co.il/news/article/yokra14993909",
+     "extraction": "partial",
+     "summary": "המכונה הביביסטית כבר זורקת בוץ על הרמטכ\"ל (שהם מינו), רק כי הוא מסרב להיגרר לפוליטיקה. בפועל, אין עדיין טיוטת חוק, וזמיר לא זז מילימטר: הדרישה לאלפי לוחמים נותרה בעינה"
+    }
+   ]
+  },
+  {
+   "headline": "מוסר נפול: כנראה שזו הכוונה ב\"שינוי\"",
+   "summary": "פתאום מותר למנות סגן שר במעמד שר, להפוך את תפקידי המשנים למנכ״לים למשרות למקורבים, לתת לשר להתערב בעבודת המשטרה ולמתוח את החבל הכואב והמתוח ממילא",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 0.5,
+    "center": 0.5,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_3414d89b9451",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "מוסר נפול: כנראה שזו הכוונה ב\"שינוי\"",
+     "url": "https://www.ynet.co.il/news/article/yokra14993797",
+     "extraction": "lead_only",
+     "summary": "פתאום מותר למנות סגן שר במעמד שר, להפוך את תפקידי המשנים למנכ״לים למשרות למקורבים, לתת לשר להתערב בעבודת המשטרה ולמתוח את החבל הכואב והמתוח ממילא"
+    }
+   ]
+  },
+  {
+   "headline": "הוועדה המסדרת",
+   "summary": "בניגוד להפרת ההבטחות בנוגע להשתמטות מגיוס, בהתחייבות להקמת ועדת חקירה ממלכתית למחדלים שהובילו ל-7 באוקטובר עמדה ממשלת איזנקוט מיד עם הקמתה. אלא שההחלטה שקיבלה בנושא, שנפרסת לאורך שמונה עמודים, טומנת בחובה מוקשים רבים שעלולים להביא לפגיעה בוועדה, בעבודתה ובמשמעות הציבורית של מסקנותיה.",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 0.5,
+    "center": 0.5,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_de8acbbc8842",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "הוועדה המסדרת",
+     "url": "https://www.ynet.co.il/news/article/yokra14992909",
+     "extraction": "partial",
+     "summary": "המנדט החריג יסרבל, הדרישה למסקנות אישיות תוביל לסחבת, צל ועדות עבר ירחף מעל והאמון הציבורי צפוי להיות מוגבל | המוקשים בהחלטה על הקמת ועדת חקירה ממלכתית ל–7 באוקטובר"
+    }
+   ]
+  },
+  {
+   "headline": "מחאה לגיטימית? זה נראה הרבה יותר כמו ציד",
+   "summary": "ביום שישי קרא נתניהו לתומכיו להגיע במוצ\"ש לקפלן, הרחוב שבו מחו נגדו מאות אלפים. הוא עצמו לא הגיע, רק שלח סרטון שבו כינה את הממשלה \"ברית המשקרים\". את השאר עשה הקהל: קריאות \"מוות לערבים\", עיתונאים שהותקפו, נתיבי איילון שנחסמו כחמש שעות, אבנים ובקבוקים שהושלכו על שוטרים. חמישה שוטרים נפצעו ו-30 מפגינים נעצרו. ביום שלישי כבר התבצע בירושלים מה שהשר קריב כינה \"פוגרום כהניסטי\" נגד ערבים.",
+   "synthesis_status": "single_source",
+   "caveats": [],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 0.5,
+    "center": 0.5,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_a3248dda7cc6",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "מחאה לגיטימית? זה נראה הרבה יותר כמו ציד",
+     "url": "https://www.ynet.co.il/news/article/yokra14994425",
+     "extraction": "full",
+     "summary": "את קמפיין הבחירות הבאות פתח נתניהו כשהציג את הממשלה כנשענת על ערבים ועל \"שמאלנים תומכי טרור\". התוצאה: מסע ציד נגד ערבים, כי פגיעה בהם היא פגיעה בממשלה החדשה"
+    }
+   ]
+  },
+  {
+   "headline": "יתרונו של השחקן החדש בשולחן המשא ומתן",
+   "summary": "כניסתו של ראש ממשלה חדש, רא\"ל (מיל׳) גדי איזנקוט, אל שולחנות המשא ומתן המדיניים והביטחוניים, עשויה לייצר הזדמנות לשינוי כיוון, לפתיחת דלתות ולחשיבה מחודשת על תהליכים שנתקעו. ממשלת נתניהו מותירה אחריה שורה ארוכה של זירות פתוחות ומורכבות: עזה, לבנון, סוריה, איראן ועוד.",
+   "synthesis_status": "single_source",
+   "caveats": [],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_left": 1
+   },
+   "coverage_weighted": {
+    "left": 0.5,
+    "center": 0.5,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_a42641c86b35",
+     "source": "Ynet",
+     "side": "center_left",
+     "title": "יתרונו של השחקן החדש בשולחן המשא ומתן",
+     "url": "https://www.ynet.co.il/news/article/bkd00j4lzmx",
+     "extraction": "full",
+     "summary": "כניסתו של מנהיג חדש עשויה לאפשר לצדדים להציג גמישות רבה יותר, לבחון מחדש את מרחב האינטרסים ולייצר תנאים לפתיחת משא ומתן במתכונת שונה. ולא רק זה"
+    }
+   ]
+  },
+  {
+   "headline": "קופצים לנצרת לכריסמס? במרכז המסחרי הזה מסתתר אוכל נהדר",
+   "summary": "עם מטבח פתוח ותפריט פיוז'ן שמרחיב את מנעד הטעמים של המטבח הערבי, באחות החדשה של תשרין מצליחים לחדש ולרגש",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 1,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_68a88b61d0b0",
+     "source": "Globes",
+     "side": "center",
+     "title": "קופצים לנצרת לכריסמס? במרכז המסחרי הזה מסתתר אוכל נהדר",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001567954#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "עם מטבח פתוח ותפריט פיוז'ן שמרחיב את מנעד הטעמים של המטבח הערבי, באחות החדשה של תשרין מצליחים לחדש ולרגש"
+    }
+   ]
+  },
+  {
+   "headline": "שני סרטי דוקו ושאלה אחת גדולה על המוות",
+   "summary": "מסטארט־אפים שמאפשרים לנו לשוחח עם יקירינו המתים ועד ליזמים שמבקשים להעניק לנו חיי נצח, הטכנולוגיה משנה את האופן שבו אנחנו מתמודדים עם המוות • שני סרטים שיוקרנו בפסטיבל \"הלם העתיד\" בסינמטק תל אביב בוחנים את ההשלכות הרגשיות, המוסריות והתרבותיות של הניסיון להתגבר על סופיות החיים",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 1,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_ff682959875d",
+     "source": "Globes",
+     "side": "center",
+     "title": "שני סרטי דוקו ושאלה אחת גדולה על המוות",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001568001#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "מסטארט־אפים שמאפשרים לנו לשוחח עם יקירינו המתים ועד ליזמים שמבקשים להעניק לנו חיי נצח, הטכנולוגיה משנה את האופן שבו אנחנו מתמודדים עם המוות • שני סרטים שיוקרנו בפסטיבל \"הלם העתיד\" בסינמטק תל אביב בוחנים את ההשלכות הרגשיות, המוסריות והתרבותיות של הניסיון להתגבר על סופיות החיים"
+    }
+   ]
+  },
+  {
+   "headline": "400 מיליון דולר, 4 נכסי יוקרה ובעלות בסימן שאלה: הונאת משקיעים חדשה נחשפת",
+   "summary": "יזם נדל\"ן אמריקאי מואשם בהונאת ענק של 400 מיליון דולר במנהטן • השמלה של הנסיכה דיאנה נמכרה ב־7.2 מיליון דולר • בצפון קוריאה קים ג'ונג און אוסר על ארוחות סוף שנה משותפות • וסנאים בקנדה עומדים מאחורי \"שוד חג המולד\" • זום גלובלי",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 1,
+    "right": 0,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_3861bb57fe37",
+     "source": "Globes",
+     "side": "center",
+     "title": "400 מיליון דולר, 4 נכסי יוקרה ובעלות בסימן שאלה: הונאת משקיעים חדשה נחשפת",
+     "url": "https://www.globes.co.il/news/article.aspx?did=1001567920#utm_source=RSS",
+     "extraction": "lead_only",
+     "summary": "יזם נדל\"ן אמריקאי מואשם בהונאת ענק של 400 מיליון דולר במנהטן • השמלה של הנסיכה דיאנה נמכרה ב־7.2 מיליון דולר • בצפון קוריאה קים ג'ונג און אוסר על ארוחות סוף שנה משותפות • וסנאים בקנדה עומדים מאחורי \"שוד חג המולד\" • זום גלובלי"
+    }
+   ]
+  },
+  {
+   "headline": "גבר נפצע בקטטה בראשון לציון - מצבו בינוני",
+   "summary": "",
+   "synthesis_status": "missing_text",
+   "caveats": [
+    "חלק מהמידע מבוסס על פתיחי כתבות בלבד."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_afb16aa75599",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "גבר נפצע בקטטה בראשון לציון - מצבו בינוני",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400148",
+     "extraction": "lead_only",
+     "summary": ""
+    }
+   ]
+  },
+  {
+   "headline": "נער בן 16 נפצע בינוני בהתנגשות רכב בעמוד בתל אביב",
+   "summary": "נער כבן 16 נפצע הלילה (שבת) באורח בינוני לאחר שרכב התנגש בעמוד ברחוב פרופסור יחזקאל קויפמן בתל אביב. חובשים ופרמדיקים של מד\"א העניקו לו טיפול רפואי ופינו אותו לבית החולים איכילוב כשהוא סובל מחבלות בגפיים.",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_ce57917c8ae6",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "נער בן 16 נפצע בינוני בהתנגשות רכב בעמוד בתל אביב",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400146",
+     "extraction": "partial",
+     "summary": ""
+    }
+   ]
+  },
+  {
+   "headline": "בחלוקת התיקים יורם כהן נשאר בצל – עכשיו מתברר מה איזנקוט מתכנן עבורו",
+   "summary": "ראש הממשלה מתכוון לקדם חקיקה שתעניק לראש השב\"כ לשעבר סמכויות פיקוח ישירות על השב\"כ, המוסד וגופים חשאיים נוספים. עוד לפני השבעת הממשלה מסרו מקורות כי איזנקוט נחוש להחליף את זיני וגופמן. לחצו כאן לפרסום הראשון של בן כספית.",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_1f357ec300ad",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "בחלוקת התיקים יורם כהן נשאר בצל – עכשיו מתברר מה איזנקוט מתכנן עבורו",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400145",
+     "extraction": "partial",
+     "summary": ""
+    }
+   ]
+  },
+  {
+   "headline": "טראמפ ביקש מאיזנקוט להקדים את הביקור – ואז הגיעה השאלה על איראן",
+   "summary": "פרשניתנו המדינית אנה ברסקי חושפת בטורה השבועי ב\"מעריב\" כי אנשיו של ראש הממשלה גדי איזנקוט תכננו את ביקורו הראשון בארה\"ב לתחילת ינואר, אלא שהנשיא דונלד טראמפ ביקש לקיים את הפגישה עוד לפני סוף השנה. כשנשאל אם בכוונתו להכריע במהלך הפגישה באשר להמשך ההתנהלות מול איראן, השיב טראמפ: \"הייתי אומר שכן\". לטורה המלא של אנה ברסקי.",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_f34c957e9979",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "טראמפ ביקש מאיזנקוט להקדים את הביקור – ואז הגיעה השאלה על איראן",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400144",
+     "extraction": "partial",
+     "summary": ""
+    }
+   ]
+  },
+  {
+   "headline": "תחזית מזג האוויר: עלייה קלה בטמפרטורות, רוחות ערות בהרי הצפון",
+   "summary": "מזג האוויר היום (שבת) יהיה מעונן חלקית בעננות גבוהה. תחול עלייה קלה בטמפרטורות, אך הן יוסיפו להיות מעט נמוכות מהממוצע לעונה. בשעות הבוקר ינשבו רוחות מזרחיות מתונות עד ערות, בעיקר בהרי הצפון. הלילה יהיה מעונן חלקית עד מעונן בעננות גבוהה, ולקראת הבוקר ינשבו רוחות מזרחיות ערות בעיקר בהרי הצפון.",
+   "synthesis_status": "single_source",
+   "caveats": [
+    "חלק מהמידע מבוסס על טקסט חלקי."
+   ],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_dbf77d6b42ce",
+     "source": "Maariv",
+     "side": "center_right",
+     "title": "תחזית מזג האוויר: עלייה קלה בטמפרטורות, רוחות ערות בהרי הצפון",
+     "url": "https://www.maariv.co.il/breaking-news/article-1400143",
+     "extraction": "partial",
+     "summary": ""
+    }
+   ]
+  },
+  {
+   "headline": "יותר מ-35 שנות מאסר ל\"רוצח החתיך\" שטלטל את ארה\"ב",
+   "summary": "בית המשפט הפדרלי במנהטן גזר הלילה (שישי) יותר מ-35 שנות מאסר על לואיג'י מנג'יונה, שהודה בהריגתו של מנכ\"ל חברת ביטוח הבריאות האמריקנית יונייטד הלת'קר, בריאן תומפסון, בדצמבר 2024. כך דיווחה סוכנות הידיעות AP. גזר הדין ניתן בתום דיון שנמשך שעות ארוכות, ובמהלכו נשאו דברים בני משפחתו של הנרצח, עורכי דינו של מנג'יונה והוא עצמו.",
+   "synthesis_status": "single_source",
+   "caveats": [],
+   "grouping_status": "schema_assigned",
+   "counts": {
+    "center_right": 1
+   },
+   "coverage_weighted": {
+    "left": 0,
+    "center": 0.5,
+    "right": 0.5,
+    "denominator": 1
+   },
+   "total": 1,
+   "articles": [
+    {
+     "article_id": "a_bce7139557be",
+     "source": "Walla",
+     "side": "center_right",
+     "title": "יותר מ-35 שנות מאסר ל\"רוצח החתיך\" שטלטל את ארה\"ב",
+     "url": "https://www.walla.co.il/news/world/383966680",
+     "extraction": "full",
+     "summary": "שנתיים לאחר הרצח שטלטל את ארה\"ב, גזר בית המשפט הפדרלי במנהטן את עונשו של מנג'יונה בן ה-28. לפני הקראת גזר הדין התנצל בפני משפחת הנרצח, סיפר על מצבו הרפואי והודה כי היה לו ביטוח בריאות טוב"
+    }
+   ]
+  }
+ ]
+}
