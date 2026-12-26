@@ -183,6 +183,37 @@ test('rejected verification is never re-billed: one paid attempt, then the story
   }
 });
 
+test('a verifier error resembling a synthesis retry still spends only one generation call', async () => {
+  const state = setup();
+  let generated = 0;
+  let verified = 0;
+  try {
+    const [result] = await summarizeStories(pairStories.slice(0, 1), {
+      enabled: true,
+      maxCalls: 10,
+      cache: state.cache,
+      pause,
+      llm: {
+        async generateJson() {
+          generated++;
+          return { json: draft };
+        },
+      },
+      async verify() {
+        verified++;
+        throw new Error('Truncated Verification: output token limit');
+      },
+    });
+    assert.equal(result.status, 'unavailable');
+    assert.equal(result.synthesis, undefined);
+    assert.equal(generated, 1);
+    assert.equal(verified, 1);
+    assert.equal(existsSync(state.path), false);
+  } finally {
+    state.cleanup();
+  }
+});
+
 test('single-source stories never get a paid rewrite, even with a cached summary', async () => {
   const state = setup();
   let calls = 0;

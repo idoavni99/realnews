@@ -10,7 +10,13 @@ import {
   summaryFingerprint,
 } from '../src/application/summary-runner.ts';
 import { attachSummaryMembership } from '../src/domain/synthesis.ts';
-import type { DecisionClient } from '../src/domain/decisions.ts';
+import { createDecisionClient, type DecisionClient } from '../src/domain/decisions.ts';
+import { decisionFallback, requestBudget } from '../src/domain/decision-fallback.ts';
+import {
+  SELECTED_DECISION_MODEL,
+  SELECTED_FALLBACK_MODELS,
+} from '../src/domain/decision-policy.ts';
+import { publicationGate } from '../scripts/publication-gate.ts';
 import type { FeedItem } from '../src/domain/rss.ts';
 
 const items: FeedItem[] = [
@@ -155,5 +161,59 @@ test('owner-selected verification boundary is inclusive 0.8 for every check', as
     };
     const result = await decisionVerifier(scored, 0.8)(items, [candidate]);
     assert.equal(result[0].supported, score === 0.8);
+  }
+});
+
+test('unavailable Decisions routes never regenerate or publish an unverified draft', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'decision-unavailable-'));
+  try {
+    const order: string[] = [];
+    let synthesisCalls = 0;
+    const routes = [SELECTED_DECISION_MODEL, ...SELECTED_FALLBACK_MODELS];
+    const transport: typeof fetch = async (_url, options) => {
+      const { model } = JSON.parse(options!.body as string);
+      order.push(model);
+      return model === SELECTED_DECISION_MODEL
+        ? Response.json({ code: 404, message: `No endpoints found for ${model}.` }, { status: 404 })
+        : Response.json({ error: { code: 503, message: 'Unavailable' } }, { status: 503 });
+    };
+    const verify = decisionVerifier(
+      decisionFallback(
+        routes.map((model) => createDecisionClient('mock', model, transport)),
+        {
+          Grouping: requestBudget(0),
+          Verification: requestBudget(10),
+        },
+      ),
+      0.8,
+    );
+    const [result] = await summarizeStories([{ items }], {
+      enabled: true,
+      maxCalls: 10,
+      cache: summaryCache(join(dir, 'cache.json')),
+      pause: async () => {},
+      llm: {
+        async generateJson(request) {
+          assert.equal(request.label, 'Synthesis');
+          synthesisCalls++;
+          return { json: prose };
+        },
+      },
+      verify,
+    });
+    assert.deepEqual(order, routes);
+    assert.equal(synthesisCalls, 1);
+    assert.equal(result.attempts.length, 1);
+    assert.ok(result.attempts[0].draft);
+    assert.match(result.attempts[0].error ?? '', /Verification HTTP 503/);
+    assert.equal(result.status, 'unavailable');
+    assert.equal(result.synthesis, undefined);
+    const published = publicationGate({
+      stories: [{ articles: items, synthesis_status: result.status, synthesis: result.synthesis }],
+    });
+    assert.equal(published.stories[0].synthesis, undefined);
+    assert.deepEqual(published.stories[0].articles, items);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
