@@ -1,7 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupWithDecisions } from '../src/domain/decision-grouping.ts';
-import type { DecisionClient, DecisionRequest } from '../src/domain/decisions.ts';
+import {
+  createDecisionClient,
+  type DecisionClient,
+  type DecisionRequest,
+} from '../src/domain/decisions.ts';
+import {
+  costBudget,
+  costCapDecision,
+  decisionFallback,
+  requestBudget,
+} from '../src/domain/decision-fallback.ts';
+import {
+  SELECTED_DECISION_MODEL,
+  SELECTED_FALLBACK_MODELS,
+} from '../src/domain/decision-policy.ts';
+import { publishableGroups } from '../src/domain/grouping-publication.ts';
 import type { FeedItem } from '../src/domain/rss.ts';
 
 const item = (id: string): FeedItem => ({
@@ -192,4 +207,39 @@ test('owner-selected 0.8 threshold accepts equality and keeps a lower valid scor
   );
   assert.equal(separate.groups.length, 2);
   assert.equal(separate.complete, true);
+});
+
+test('grouping publishes only validated articles when the primary is gone and Jev is blocked by the run cap', async () => {
+  const budget = costBudget(0.5);
+  budget.record({ cost: 0.5 });
+  const routes = [SELECTED_DECISION_MODEL, ...SELECTED_FALLBACK_MODELS];
+  const requests: string[] = [];
+  const transport: typeof fetch = async (_url, options) => {
+    const { model } = JSON.parse(options!.body as string);
+    requests.push(model);
+    return Response.json(
+      { code: 404, message: `No endpoints found for ${model}.` },
+      { status: 404 },
+    );
+  };
+  const fallback = decisionFallback(
+    routes.map((model) =>
+      costCapDecision(createDecisionClient('mock', model, transport), model, budget),
+    ),
+    {
+      Grouping: requestBudget(5),
+      Verification: requestBudget(0),
+    },
+  );
+  const articles = ['a', 'b'].map(item);
+  const grouping = await groupWithDecisions(articles, fallback, config);
+  const output = publishableGroups(grouping, articles);
+  assert.deepEqual(requests, [SELECTED_DECISION_MODEL]);
+  assert.equal(grouping.batches[0].failure_class, 'cost_cap');
+  assert.equal(grouping.batches[0].attempts, 1);
+  assert.equal(output.manifest.omitted_articles, 1);
+  assert.deepEqual(
+    output.groups.flatMap((group) => group.items),
+    [articles[0]],
+  );
 });

@@ -314,11 +314,10 @@ export async function summarizeStories(
         attempt.error = message;
         attempt.diagnostics = lastSynthesisDiagnostics;
         if (/HTTP (402|429|503|403)/.test(message)) unavailable = true;
-        // Deterministic failures (verification rejects, budget, HTTP errors) stop this story:
-        // re-billing the same prompt does not fix them. Only transient classes retry next round.
-        if (!RETRYABLE_SUMMARY_ERRORS.has(summaryErrorClass(message)))
+        const errorClass = summaryErrorClass(message);
+        if (attempt.draft !== undefined || !RETRYABLE_SUMMARY_ERRORS.has(errorClass))
           result.status = 'unavailable';
-        else if (summaryErrorClass(message) === 'output_limit')
+        else if (errorClass === 'output_limit')
           budgetScales[storyIndex] = TRUNCATION_RETRY_BUDGET_SCALE;
       }
       if (accepted) {

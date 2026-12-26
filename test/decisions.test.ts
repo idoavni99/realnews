@@ -22,7 +22,7 @@ test('transport uses Decisions not chat and preserves typed state without genera
   let seen = false;
   const transport: typeof fetch = async (url, options) => {
     seen = true;
-    assert.equal(url, 'https://openrouter.ai/api/alpha/decisions');
+    assert.equal(url, 'https://openrouter.ai/api/v1/decisions');
     const body = JSON.parse(options!.body as string);
     assert.deepEqual(body, { model, state: request.state, questions: request.questions });
     assert.equal((options!.headers as any).Authorization, 'Bearer mock');
@@ -80,7 +80,7 @@ test('oversized evidence is rejected before network rather than silently truncat
 
 test('configuration always selects decision stages, uses approved Perplexity model, requires calibrated policy and rejects auto', () => {
   assert.throws(() => decisionPolicy({}), /no configured provider/);
-  assert.deepEqual(SELECTED_FALLBACK_MODELS, ['liquid/d1.1', 'typesafe/jev-1.14']);
+  assert.deepEqual(SELECTED_FALLBACK_MODELS, ['typesafe/jev-1.14']);
   const env = {
     REALNEWS_GROUPING: 'decisions',
     OPENROUTER_API_KEY: 'mock',
@@ -112,4 +112,12 @@ test('configuration always selects decision stages, uses approved Perplexity mod
     assert.throws(() => decisionBody(value, request));
   }
   assert.throws(() => decisionPolicy({ ...env, OPENROUTER_API_KEY: undefined }));
+});
+
+test('transport migration keeps already verified summaries under the same cache identity', () => {
+  const policy = decisionPolicy({ OPENROUTER_API_KEY: 'mock' });
+  assert.equal(
+    policy.cacheIdentity,
+    `decisions-v2:${SELECTED_DECISION_MODEL}:liquid/d1.1,typesafe/jev-1.14:0.8`,
+  );
 });
