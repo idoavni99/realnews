@@ -24,12 +24,14 @@ export const GROUPING_FAILURE_CLASSES = [
   'provider_unavailable',
   'http_client',
   'request_too_large',
+  'cost_cap',
   'contract',
   'unknown',
 ] as const;
 export type GroupingFailureClass = (typeof GROUPING_FAILURE_CLASSES)[number];
 
 export function groupingFailureClass(error: unknown): GroupingFailureClass {
+  if (error instanceof LlmOutputError && error.diagnostics?.cost_cap) return 'cost_cap';
   const message = error instanceof Error ? error.message : String(error);
   if (/429|rate.?limit/i.test(message)) return 'rate_limited';
   if (

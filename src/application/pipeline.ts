@@ -5,9 +5,10 @@ import {
   generationFallback,
   costBudget,
   costCapLlm,
+  costCapDecision,
 } from '../domain/decision-fallback.ts';
 import { decisionPolicy, SELECTED_FALLBACK_MODELS } from '../domain/decision-policy.ts';
-import { createDecisionClient } from '../domain/decisions.ts';
+import { createDecisionClient, logDecisionClient } from '../domain/decisions.ts';
 import { groupWithDecisions } from '../domain/decision-grouping.ts';
 import { decisionVerifier } from '../domain/decision-verification.ts';
 /**
@@ -207,13 +208,20 @@ async function main() {
     ? decisionFallback(
         [decisions.model, ...SELECTED_FALLBACK_MODELS]
           .filter((model, index, models) => models.indexOf(model) === index)
-          .map((model) =>
-            auditedDecisionClient(
+          .map((model) => {
+            const audited = auditedDecisionClient(
               createDecisionClient(process.env.OPENROUTER_API_KEY!, model),
               join(reviewDir, 'calls.json'),
               callAudit,
-            ),
-          ),
+            );
+            return logDecisionClient(
+              costCapDecision(audited, model, runCostBudget),
+              model,
+              (event) => {
+                console.error(`decision route: ${JSON.stringify(event)}`);
+              },
+            );
+          }),
         { Grouping: groupingAttemptBudget, Verification: summaryAttemptBudget },
       )
     : undefined;

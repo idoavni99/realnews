@@ -98,3 +98,11 @@ test('default path cannot silently fall back to old grouping/verifier toggles or
   const gate = readFileSync(new URL('../scripts/publication-gate.ts', import.meta.url), 'utf8');
   assert.match(gate, /publicationGate\(data, true\)/);
 });
+
+test('the staged free-only workflow does not configure a budget for paid Decisions', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/daily.yml', import.meta.url), 'utf8');
+  assert.match(
+    workflow,
+    /REALNEWS_RUN_BUDGET_USD: \$\{\{ !inputs\.free_test && '0\.5' \|\| '' \}\}/,
+  );
+});

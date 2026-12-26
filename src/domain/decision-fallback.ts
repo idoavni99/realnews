@@ -1,5 +1,5 @@
 import { LlmOutputError, type LlmClient } from '../integrations/llm.ts';
-import type { DecisionClient } from './decisions.ts';
+import { DecisionRequestError, type DecisionClient } from './decisions.ts';
 
 const UNAVAILABLE_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
@@ -19,7 +19,8 @@ export function costBudget(limitUsd: number) {
     limit_usd: limitUsd,
     spent: () => spent,
     record(usage?: Record<string, unknown>) {
-      if (typeof usage?.cost === 'number') spent += usage.cost;
+      const cost = usage?.cost;
+      if (typeof cost === 'number' && Number.isFinite(cost) && cost >= 0) spent += cost;
     },
     exhausted: () => spent >= limitUsd,
   };
@@ -41,6 +42,35 @@ export function costCapLlm(client: LlmClient, budget: ReturnType<typeof costBudg
         return response;
       } catch (error) {
         if (error instanceof LlmOutputError) budget.record(error.diagnostics?.usage);
+        throw error;
+      }
+    },
+  };
+}
+
+/** The free Decisions route remains available even when the shared paid budget stops Jev. */
+export function costCapDecision(
+  client: DecisionClient,
+  model: string,
+  budget?: ReturnType<typeof costBudget>,
+): DecisionClient {
+  const paid = !model.endsWith(':free');
+  return {
+    async decide(request) {
+      if (paid && (!budget || budget.exhausted()))
+        throw new DecisionRequestError(
+          budget
+            ? `${request.label} run cost cap reached`
+            : `${request.label} paid decision cost budget not configured`,
+          budget ? 'cost_cap' : 'cost_budget_not_configured',
+          { requested_model: model, content_chars: 0, cost_cap: true },
+        );
+      try {
+        const response = await client.decide(request);
+        budget?.record(response.usage);
+        return response;
+      } catch (error) {
+        if (error instanceof LlmOutputError) budget?.record(error.diagnostics?.usage);
         throw error;
       }
     },
@@ -95,7 +125,11 @@ export function decisionFallback(
         try {
           return await client.decide(request);
         } catch (error) {
-          if (index === clients.length - 1 || !canFailOver(error)) throw error;
+          const noEndpoint =
+            error instanceof DecisionRequestError &&
+            error.diagnostics?.http_status === 404 &&
+            error.reason === 'model_no_endpoint';
+          if (index === clients.length - 1 || (!noEndpoint && !canFailOver(error))) throw error;
         }
       }
       throw new Error('No decision result');

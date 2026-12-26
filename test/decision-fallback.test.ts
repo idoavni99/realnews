@@ -6,11 +6,20 @@ import {
   budgetedLlm,
   costBudget,
   costCapLlm,
+  costCapDecision,
   canFailOver,
   generationFallback,
 } from '../src/domain/decision-fallback.ts';
 import { LlmOutputError, type LlmClient } from '../src/integrations/llm.ts';
-import type { DecisionClient } from '../src/domain/decisions.ts';
+import {
+  createDecisionClient,
+  logDecisionClient,
+  type DecisionClient,
+} from '../src/domain/decisions.ts';
+import {
+  SELECTED_DECISION_MODEL,
+  SELECTED_FALLBACK_MODELS,
+} from '../src/domain/decision-policy.ts';
 
 const request = {
   label: 'Grouping' as const,
@@ -33,7 +42,7 @@ const answer = (value: number): DecisionClient => ({
 });
 const budgets = () => ({ Grouping: requestBudget(30), Verification: requestBudget(60) });
 
-test('confirmed primary-Liquid-Jev order advances on unavailable/rate-limited HTTP only', async () => {
+test('approved Perplexity-Jev order advances on unavailable/rate-limited HTTP only', async () => {
   for (const status of [408, 429, 500, 502, 503, 504]) {
     const order: string[] = [];
     const wrap = (name: string, client: DecisionClient): DecisionClient => ({
@@ -43,11 +52,11 @@ test('confirmed primary-Liquid-Jev order advances on unavailable/rate-limited HT
       },
     });
     const client = decisionFallback(
-      [wrap('Perplexity', fail(status)), wrap('Liquid', fail(503)), wrap('Jev', answer(0.99))],
+      [wrap('Perplexity', fail(status)), wrap('Jev', answer(0.99))],
       budgets(),
     );
     assert.equal((await client.decide(request)).answers.same, 0.99);
-    assert.deepEqual(order, ['Perplexity', 'Liquid', 'Jev']);
+    assert.deepEqual(order, ['Perplexity', 'Jev']);
   }
 });
 
@@ -231,4 +240,117 @@ test('cost-cap errors are fail-overable and failed paid calls still record cost'
   assert.match(blocked.message, /cost cap/);
   assert.equal(blocked.diagnostics?.cost_cap, true);
   assert.equal(canFailOver(blocked), true);
+});
+
+const primaryModel = SELECTED_DECISION_MODEL;
+const [backupModel] = SELECTED_FALLBACK_MODELS;
+
+function noEndpoints(model: string) {
+  return { code: 404, message: `No endpoints found for ${model}.` };
+}
+
+test('only a recognized model 404 advances to Jev, and public logs are limited to fixed fields', async () => {
+  const privateDetail = 'never logged provider text or request state';
+  for (const [status, body, expectedReason, fallsThrough] of [
+    [
+      404,
+      { ...noEndpoints(primaryModel), metadata: { raw: privateDetail } },
+      'model_no_endpoint',
+      true,
+    ],
+    [404, { error: noEndpoints(primaryModel) }, 'model_no_endpoint', true],
+    [404, { error: { code: 404, message: privateDetail } }, 'http_client', false],
+    [404, { error: noEndpoints(backupModel) }, 'http_client', false],
+    [404, '<title>Not Found</title>', 'http_client', false],
+    [403, { error: noEndpoints(primaryModel) }, 'http_client', false],
+  ] as const) {
+    const order: string[] = [];
+    const logs: unknown[] = [];
+    const transport: typeof fetch = async (url, options) => {
+      assert.equal(url, 'https://openrouter.ai/api/v1/decisions');
+      const { model } = JSON.parse(options!.body as string);
+      order.push(model);
+      if (model === primaryModel)
+        return typeof body === 'string'
+          ? new Response(body, { status })
+          : Response.json(body, { status });
+      return Response.json({
+        model: privateDetail,
+        answers: { same: { type: 'noul', noul: 0.95 } },
+      });
+    };
+    const client = decisionFallback(
+      [primaryModel, backupModel].map((model) =>
+        logDecisionClient(createDecisionClient('mock', model, transport), model, (event) =>
+          logs.push(event),
+        ),
+      ),
+      budgets(),
+    );
+    const decision = client.decide({ ...request, state: privateDetail });
+    if (fallsThrough) assert.equal((await decision).answers.same, 0.95);
+    else await assert.rejects(decision, new RegExp(`HTTP ${status}`));
+    assert.deepEqual(order, fallsThrough ? [primaryModel, backupModel] : [primaryModel]);
+    assert.deepEqual(logs, [
+      { stage: 'Grouping', requested_route: primaryModel, status, error_reason: expectedReason },
+      ...(fallsThrough
+        ? [{ stage: 'Grouping', requested_route: backupModel, status: 200, error_reason: 'none' }]
+        : []),
+    ]);
+    assert.doesNotMatch(JSON.stringify(logs), /never logged/);
+  }
+});
+
+test('reported spend is shared in both directions and stops paid Decisions, not free Decisions', async () => {
+  const budget = costBudget(0.5);
+  let paid = 0;
+  const llm = costCapLlm(
+    {
+      async generateJson() {
+        return { json: {}, usage: { cost: 0.3 } };
+      },
+    },
+    budget,
+  );
+  const paidDecisions = costCapDecision(
+    createDecisionClient('mock', backupModel, async () => {
+      paid++;
+      return Response.json({ usage: { cost: 0.2 }, answers: { same: { type: 'noul', noul: 1 } } });
+    }),
+    backupModel,
+    budget,
+  );
+  await llm.generateJson(llmRequest);
+  await paidDecisions.decide(request);
+  assert.equal(budget.spent(), 0.5);
+  await assert.rejects(() => llm.generateJson(llmRequest), /cost cap/);
+  await assert.rejects(
+    () => paidDecisions.decide({ ...request, label: 'Verification' }),
+    /cost cap/,
+  );
+  assert.equal(paid, 1);
+  assert.equal(
+    (await costCapDecision(answer(0.99), primaryModel, budget).decide(request)).answers.same,
+    0.99,
+  );
+});
+
+test('failed Decisions record reported usage, but missing budget blocks paid fallback before network', async () => {
+  const budget = costBudget(0.5);
+  let paid = 0;
+  const backup = createDecisionClient('mock', backupModel, async () => {
+    paid++;
+    return Response.json(
+      { usage: { cost: 0.5 }, error: { code: 503, message: 'private' } },
+      { status: 503 },
+    );
+  });
+  await assert.rejects(costCapDecision(backup, backupModel, budget).decide(request), /HTTP 503/);
+  assert.equal(budget.spent(), 0.5);
+  const freeOnly = decisionFallback(
+    [costCapDecision(fail(429), primaryModel), costCapDecision(backup, backupModel)],
+    budgets(),
+  );
+  await assert.rejects(freeOnly.decide(request), /cost budget not configured/);
+  assert.equal(paid, 1);
 });

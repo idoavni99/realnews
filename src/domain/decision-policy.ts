@@ -2,7 +2,7 @@ import { validateDecisionThreshold } from './decisions.ts';
 
 export const SELECTED_DECISION_THRESHOLD = 0.8;
 export const SELECTED_DECISION_MODEL = 'perplexity/pplx-decider-v1.3:free';
-export const SELECTED_FALLBACK_MODELS = ['liquid/d1.1', 'typesafe/jev-1.14'] as const;
+export const SELECTED_FALLBACK_MODELS = ['typesafe/jev-1.14'] as const;
 
 export function decisionPolicy(env: Record<string, string | undefined>) {
   const grouping = true,
@@ -20,6 +20,7 @@ export function decisionPolicy(env: Record<string, string | undefined>) {
     verification,
     model,
     threshold,
-    cacheIdentity: `decisions-v2:${model}:${SELECTED_FALLBACK_MODELS.join(',')}:${threshold}`,
+    // Retain already verified summaries: routing changed, not the verification checks.
+    cacheIdentity: `decisions-v2:${model}:liquid/d1.1,typesafe/jev-1.14:${threshold}`,
   };
 }
