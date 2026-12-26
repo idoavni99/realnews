@@ -196,10 +196,25 @@ test('summary diagnostics count every story status and failure class with fixed 
     not_configured: 0,
     unavailable: 1,
     exhausted: 0,
+    skipped_repeated_failure: 0,
     failure_classes: {
       verification_rejected: 1,
       output_limit: 1,
       http_402: 1,
     },
   });
+});
+
+test('summary diagnostics count stories skipped after repeated cross-run failures', () => {
+  const counts = summaryDiagnostics([
+    {
+      fingerprint: 'a',
+      status: 'unavailable',
+      attempts: [],
+      repeated_failure_skip: true,
+    },
+    { fingerprint: 'b', status: 'ready', attempts: [] },
+  ]);
+  assert.equal(counts.unavailable, 1);
+  assert.equal(counts.skipped_repeated_failure, 1);
 });

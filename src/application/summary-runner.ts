@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import type { failureLedger, FailureOutcome } from '../persistence/synthesis-failure-ledger.ts';
 import { canonicalUrl } from '../domain/article-registry.ts';
 import type { FeedItem } from '../domain/rss.ts';
 import { LlmOutputError, type LlmClient } from '../integrations/llm.ts';
@@ -45,6 +46,8 @@ export interface SummaryResult {
   }[];
   synthesis?: StorySynthesis;
   comparison?: StoryComparison;
+  /** True when the story was skipped without paid calls after repeated cross-run failures. */
+  repeated_failure_skip?: boolean;
 }
 
 export function orderedEvidence(items: FeedItem[]): FeedItem[] {
@@ -111,6 +114,23 @@ export function summaryErrorClass(error?: string): string {
 /** Only transient generation failures earn a paid re-roll; a rejected or failed call is never re-billed blindly. */
 const RETRYABLE_SUMMARY_ERRORS = new Set(['output_limit', 'generation_output']);
 
+const MAX_SUMMARY_ROUNDS = 2;
+const TRUNCATION_RETRY_BUDGET_SCALE = 2;
+
+function synthesisFailureOutcome(result: SummaryResult): FailureOutcome | undefined {
+  if (result.status === 'ready') return 'reset';
+  if (
+    result.status === 'exhausted' &&
+    result.attempts.length === MAX_SUMMARY_ROUNDS &&
+    result.attempts.every(
+      (attempt) =>
+        attempt.draft === undefined && summaryErrorClass(attempt.error) === 'output_limit',
+    )
+  )
+    return 'truncated';
+  if (result.attempts.length) return 'reset';
+}
+
 export function summaryCache(path: string) {
   let entries: Record<string, { synthesis: StorySynthesis; comparison?: StoryComparison }> = {};
   const ready = readFile(path, 'utf8')
@@ -164,10 +184,12 @@ export async function summarizeStories(
     cache: ReturnType<typeof summaryCache>;
     verify?: (items: FeedItem[], candidates: VerificationCandidate[]) => Promise<Verdict[]>;
     verificationIdentity?: string;
+    failures?: ReturnType<typeof failureLedger>;
     pause?: () => Promise<void>;
   },
 ): Promise<SummaryResult[]> {
   await options.cache.ready;
+  await options.failures?.ready;
   // Instrument synthesis calls so each attempt can log public shape diagnostics
   // (finish reason, token count, content length, budget) — never content.
   let lastSynthesisDiagnostics: SummaryResult['attempts'][number]['diagnostics'];
@@ -214,22 +236,25 @@ export async function summarizeStories(
         result.synthesis = cached?.synthesis;
         result.comparison = cached?.comparison;
         result.status = result.synthesis ? 'ready' : 'pending';
+        if (result.status === 'pending' && options.failures?.shouldSkip(fingerprint)) {
+          result.status = 'unavailable';
+          result.repeated_failure_skip = true;
+        }
       }
     }
     return result;
   });
   let calls = 0,
     unavailable = false;
-  // A truncated answer means the budget was too small for this story, so the next round
-  // asks for more (1.5x, then 2x) instead of repeating the identical failing request.
   const budgetScales = stories.map(() => 1);
-  for (let round = 1; round <= 3; round++) {
+  for (let round = 1; round <= MAX_SUMMARY_ROUNDS; round++) {
     for (let storyIndex = 0; storyIndex < stories.length; storyIndex++) {
       const result = results[storyIndex];
       if (result.status !== 'pending') continue;
       const qualifies = qualifiesForComparison(stories[storyIndex].items);
       // Reserve the attempt's worst case: synthesis + summary verification (+ comparison verification).
       if (!options.llm || unavailable || calls + (qualifies ? 3 : 2) > options.maxCalls) continue;
+      lastSynthesisDiagnostics = undefined;
       const attempt: SummaryResult['attempts'][number] = { round };
       result.attempts.push(attempt);
       let accepted: StorySynthesis | undefined;
@@ -293,8 +318,8 @@ export async function summarizeStories(
         // re-billing the same prompt does not fix them. Only transient classes retry next round.
         if (!RETRYABLE_SUMMARY_ERRORS.has(summaryErrorClass(message)))
           result.status = 'unavailable';
-        else if (summaryErrorClass(message) === 'output_limit' && budgetScales[storyIndex] < 2)
-          budgetScales[storyIndex] = budgetScales[storyIndex] === 1 ? 1.5 : 2;
+        else if (summaryErrorClass(message) === 'output_limit')
+          budgetScales[storyIndex] = TRUNCATION_RETRY_BUDGET_SCALE;
       }
       if (accepted) {
         await options.cache.save(result.fingerprint, {
@@ -310,7 +335,13 @@ export async function summarizeStories(
   }
   for (const result of results) {
     if (result.status === 'pending')
-      result.status = result.attempts.length === 3 ? 'exhausted' : 'unavailable';
+      result.status = result.attempts.length === MAX_SUMMARY_ROUNDS ? 'exhausted' : 'unavailable';
   }
+  await options.failures?.record(
+    results.flatMap((result) => {
+      const outcome = synthesisFailureOutcome(result);
+      return outcome ? [{ fingerprint: result.fingerprint, outcome }] : [];
+    }),
+  );
   return results;
 }
